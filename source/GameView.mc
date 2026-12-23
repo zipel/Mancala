@@ -274,11 +274,9 @@ class GameView extends Sheet {
             line(dc, buttons ? Rez.Strings.Buttons1 : Rez.Strings.Tap1, u(318), small, look.soft);
             line(dc, buttons ? Rez.Strings.Buttons2 : Rez.Strings.Tap2, u(362), small, look.soft);
         } else {
-            var texts = page == 1 ? [Rez.Strings.ExtraTitle, Rez.Strings.Extra1, Rez.Strings.Extra2, Rez.Strings.Extra3, Rez.Strings.Extra4]
-                : (page == 2 ? [Rez.Strings.CatchTitle, Rez.Strings.Catch1, Rez.Strings.Catch2, Rez.Strings.Catch3, Rez.Strings.Catch4]
-                : [Rez.Strings.EndTitle, Rez.Strings.End1, Rez.Strings.End2, Rez.Strings.End3, Rez.Strings.End4]);
+            var texts = rule(page);
             line(dc, texts[0], u(66), normal, look.gold);
-            for (var i = 1; i < 5; i++) {
+            for (var i = 1; i < texts.size(); i++) {
                 line(dc, texts[i], u(76 + 44 * i), small, look.text);
             }
             drawExample(dc, page);
@@ -291,13 +289,27 @@ class GameView extends Sheet {
         startHint(dc);
     }
 
+    // The title and the lines of a rule: about the player, or about the watch if that is what just happened.
+    private function rule(page as Number) as Array<ResourceId> {
+        var watch = _game.mode == MODE_PLAY && !_game.two && (_game.board as Board).turn == 1;
+        if (page == 1) {
+            return watch ? [Rez.Strings.ExtraTitle, Rez.Strings.WatchExtra1, Rez.Strings.WatchExtra2, Rez.Strings.WatchExtra3] as Array<ResourceId>
+                : [Rez.Strings.ExtraTitle, Rez.Strings.Extra1, Rez.Strings.Extra2, Rez.Strings.Extra3] as Array<ResourceId>;
+        }
+        if (page == 2) {
+            return watch ? [Rez.Strings.CatchTitle, Rez.Strings.WatchCatch1, Rez.Strings.WatchCatch2, Rez.Strings.WatchCatch3, Rez.Strings.Catch4] as Array<ResourceId>
+                : [Rez.Strings.CatchTitle, Rez.Strings.Catch1, Rez.Strings.Catch2, Rez.Strings.Catch3, Rez.Strings.Catch4] as Array<ResourceId>;
+        }
+        return [Rez.Strings.EndTitle, Rez.Strings.End1, Rez.Strings.End2, Rez.Strings.End3, Rez.Strings.End4] as Array<ResourceId>;
+    }
+
     // The rule as a small picture under its text.
     private function drawExample(dc as Graphics.Dc, page as Number) as Void {
         var y = u(338);
         if (page == 1) { // one seed each into two pits and into the store
-            drawBowl(dc, u(124), y, 0, 1);
-            drawBowl(dc, u(192), y, 0, 1);
-            drawLittleStore(dc, u(292), y, 0, "+1");
+            drawBowl(dc, u(124), y - u(20), 0, 1);
+            drawBowl(dc, u(192), y - u(20), 0, 1);
+            drawLittleStore(dc, u(292), y - u(20), 0, "+1");
         } else if (page == 2) { // the last seed and those across go to the store
             drawBowl(dc, u(150), y - u(29), 1, 3);
             drawBowl(dc, u(150), y + u(29), 0, 1);
