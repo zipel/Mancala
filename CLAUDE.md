@@ -6,6 +6,18 @@ for all apps are in `../CLAUDE.md`.
 **This repo is public.** Keep personal details, business plans and notes about other developers out of every file and commit
 message.
 
+## Status (2026-12-23)
+
+First version. All 118 products build without warnings, and the 77 unit tests pass in the simulator on the fēnix 8 47 mm and the
+Forerunner 55. Looked at in the simulator on those two, the fēnix 7 and the Venu 3. **Nothing has been tried on a real watch.** To
+find out there:
+
+- Does the watch think fast enough on levels 8 and 9? It looks at 100 positions at most every 50 ms, and stops after 30 ms.
+- Does holding Up arrive as `KEY_MENU`, and a sideways swipe as Back?
+- Is a pit large enough for a finger? Two taps are needed, so a wrong one does no harm.
+
+Not done yet: a store listing, vibration, more languages, Instinct and rectangular watches.
+
 ## How it plays
 
 - The player is gold: the lower pits from left to right, the store at 3 o'clock. The player always starts; two players take turns
