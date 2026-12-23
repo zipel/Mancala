@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mancala</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Play Mancala, the old seed game, in your browser: against the watch on nine levels, or against a friend. It is being made as a free game for Garmin watches.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mancala">
+<meta property="og:description" content="The old seed game on a round board: against the watch on nine levels, or against a friend. Play it in your browser.">
+<meta property="og:url" content="https://zipel.github.io/mancala/">
+<meta property="og:image" content="https://zipel.github.io/mancala/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b9824a'/%3E%3Ccircle cx='16' cy='16' r='13' fill='%234a2f17'/%3E%3Ccircle cx='11' cy='11' r='4.4' fill='%23ff6b6b'/%3E%3Ccircle cx='21' cy='11' r='4.4' fill='%23ffd166'/%3E%3Ccircle cx='11' cy='21' r='4.4' fill='%234ecdc4'/%3E%3Ccircle cx='21' cy='21' r='4.4' fill='%23c38bff'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--ground:#1e2150;--ink:#fff8ec;--soft:#c9cbe6;--gold:#ffcf33;--wood:#c98f55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{--w:min(calc(100vw - 20px),430px);overflow:hidden;overflow:clip;display:grid;grid-template-columns:minmax(0,1fr);gap:34px;padding:24px max(16px,4vw) 48px}
+header{text-align:center}
+h1{margin:0;line-height:0}.title{height:clamp(32px,8.4vw,46px);max-width:100%}
+header p{margin:12px auto 0;font-size:18px;color:var(--soft);text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:0 0 12px}
+p,ul,dl{margin:0;max-width:60ch}
+ul{padding-left:1.1em;display:grid;gap:9px}
+li::marker{color:var(--wood)}
+b{font-weight:700}a{color:var(--gold)}
+.small{font-size:14px;color:var(--soft)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-content:start}
+
+/* the watch on the wooden board */
+.stage{justify-items:center;gap:22px}
+.watch{position:relative;isolation:isolate;width:var(--w);height:var(--w);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.board{position:absolute;z-index:-1;width:300%;height:100%;left:-100%;top:0;overflow:visible}
+.strap{position:absolute;left:25%;right:25%;height:26%;background:linear-gradient(90deg,#15171a,#2b2f34 30%,#2b2f34 70%,#15171a);border-radius:14px}
+.strap.top{top:1%}.strap.end{bottom:1%}
+.case{pointer-events:none;position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 34% 26%,#8d949c,#4b5157 42%,#23272b 78%);box-shadow:0 14px 34px #000a,inset 0 0 0 2px #0006}
+.case::after{content:"";position:absolute;inset:4.6%;border-radius:50%;background:#050505;box-shadow:0 0 0 3px #15181b}
+canvas{position:absolute;inset:12.4%;width:75.2%;height:75.2%;border-radius:50%;background:#000;touch-action:pan-y;outline-offset:6px}
+.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.watch button::before{content:"";position:absolute;inset:7px 18px;border-radius:7px;background:linear-gradient(90deg,#a8afb6,#5b6168);box-shadow:0 2px 5px #0008;transform:rotate(var(--r));transition:transform .06s}
+.watch button:active::before,.watch button.on::before{transform:rotate(var(--r)) translateX(var(--p))}
+.watch button[disabled]{cursor:default}.watch button[disabled]::before{opacity:.6}
+button:focus-visible,canvas:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
+canvas:focus-visible{border-radius:50%}
+.names{display:flex;flex-wrap:wrap;max-width:620px;justify-content:center;gap:6px 18px;font-size:15px;color:var(--soft);text-align:center;text-wrap:balance}
+kbd{font:700 13px/1 system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#1e2150;margin-inline:1px}
+
+/* the text */
+dl{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:7px 14px;align-items:baseline}
+dt{font-weight:700;display:contents}dd{margin:0;color:var(--soft)}
+dl+p{margin-top:10px}
+.g{color:var(--gold)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tools button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--wood);color:#1f1003;font:700 18px/1 system-ui,sans-serif;cursor:pointer}
+.tools button:hover{background:#dfa86d}
+.tap{display:none}@media(pointer:coarse){.names span,.mouse,dl kbd{display:none}.names .tap,.tap{display:inline}dl{grid-template-columns:auto minmax(0,1fr)}}
+@media(min-width:720px){main{--w:min(56vw,max(460px,27vw),calc(100vh - 170px));grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px 48px}header,.stage{grid-column:1/-1}}
+@media(min-width:1080px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(0,1fr);padding-inline:max(32px,calc(50vw - 590px))}.side{display:contents}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1><!-- title --></h1><p>The old seed game, against the watch or a friend.</p></header>
+  <section class="stage" aria-label="The watch">
+    <div class="watch" id="watch">
+      <!-- picture -->
+      <i class="strap top"></i><i class="strap end"></i>
+      <button id="b-light" style="left:14.2%;top:28.5%;--r:30deg;--p:3px" disabled aria-label="Light button, not used"></button>
+      <button id="b-up" style="left:6.4%;top:50%;--r:0deg;--p:4px" aria-label="Up"></button>
+      <button id="b-down" style="left:14.2%;top:71.5%;--r:-30deg;--p:3px" aria-label="Down"></button>
+      <button id="b-start" style="left:85.8%;top:28.5%;--r:-30deg;--p:-3px" aria-label="Start"></button>
+      <button id="b-back" style="left:85.8%;top:71.5%;--r:30deg;--p:-3px" aria-label="Back"></button>
+      <div class="case"></div>
+      <canvas id="screen" tabindex="0" role="img" aria-label="Watch screen"></canvas>
+    </div>
+    <p class="names"><span>Click a gold pit to sow its seeds, or use the keys:</span><span><kbd>&larr;</kbd><kbd>&rarr;</kbd> choose</span><span><kbd>Enter</kbd> sow</span><span class="tap">Tap a gold pit to choose it, and tap it again to sow. The buttons work too.</span></p>
+    <p class="sr" id="say" aria-live="polite"></p>
+  </section>
+  <section class="play">
+    <div>
+      <h2>How it plays</h2>
+      <ul>
+        <li>The <b class="g">gold</b> pits at the bottom are yours. Choose one, and its seeds go round, one into each place.</li>
+        <li><b>The last seed falls into your store:</b> you get an extra turn.</li>
+        <li><b>It falls into an empty pit of yours:</b> you also get the seeds in the pit across.</li>
+        <li>White rings show the pit you chose and where its last seed falls. A red ring shows what it catches.</li>
+        <li>When one side is empty, the game is over. Seeds that are left go to the store of their side.</li>
+        <li><b>Most seeds in the store wins.</b> Each win against the watch brings the next of nine levels.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="side">
+    <div>
+      <h2>The watch's buttons</h2>
+      <dl>
+        <dt><span>Start</span> <kbd>P</kbd></dt><dd>sow</dd>
+        <dt><span>Up</span> <kbd>Q</kbd></dt><dd>pit to the left</dd>
+        <dt><span>Down</span> <kbd>A</kbd></dt><dd>pit to the right</dd>
+        <dt><span>Back</span> <kbd>L</kbd></dt><dd>pause</dd>
+      </dl>
+      <p class="small"><span class="mouse">Click them on the drawn watch, or use the keys, which lie the same way.</span><span class="tap">Press them on the drawn watch. Holding Up is pause, too.</span></p>
+    </div>
+    <div>
+      <h2>Try any level</h2>
+      <p>These games don't change your own level.</p>
+      <div class="tools" id="tools" role="group" aria-label="Levels"><!-- levels --></div>
+      <p class="small" style="margin-top:28px">Mancala is being made as a free game for Garmin watches. <a href="https://github.com/zipel/Mancala">The code is on GitHub</a>. Your level and your games are kept in this browser only, and the page loads nothing from other sites.</p>
+    </div>
+  </section>
+</main>
+<script src="letters.js"></script>
+<script src="rules.js"></script>
+<script src="heap.js"></script>
+<script src="flow.js"></script>
+<script src="watch.js"></script>
+<script src="view.js"></script>
+</body>
+</html>

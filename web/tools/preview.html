@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<!-- The picture shown when the link is shared: 1200 x 630, the page's own watch in a game. node web/tools/build.js preview makes it. -->
+<html lang="en"><head><meta charset="utf-8"><!-- style --><style>
+body{width:1200px;height:630px;overflow:hidden;position:relative;text-align:center}
+.watch{position:absolute;--w:410px;left:395px;top:212px}
+h1{padding-top:44px}.title{height:68px}
+p{max-width:none;margin-top:28px;font-size:31px;line-height:1.3;color:#c9cbe6}
+</style></head><body>
+<h1><!-- title --></h1><p>The old seed game. <span style="color:#ffcf33">Play it in your browser</span></p>
+<!-- watch -->
+<i id="tools"></i><i id="say" hidden></i>
+<script src="letters.js"></script><script src="rules.js"></script><script src="heap.js"></script><script src="flow.js"></script><script src="watch.js"></script><script src="view.js"></script>
+<script>
+{ const { game, Watch } = mancala; game.seen = 15; game.jump(5); game.board.seeds = [1, 2, 4, 0, 3, 4, 10, 2, 3, 5, 0, 1, 6, 7]; game.hover(1); Watch.show(); }
+</script>
+</body></html>

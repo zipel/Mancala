@@ -4,6 +4,8 @@ The old seed game for round Garmin watches, laid out as a ring round the dial. T
 into each next place. Whoever has the most seeds in their store at the end wins. Play against the watch, which gets better every
 time you win, or against a friend on the same watch. Free, no account, no internet, no permissions.
 
+**[Play it in your browser](https://zipel.github.io/mancala/)**, with the same rules and the same nine opponents as on the watch.
+
 ![Three screens: a pit chosen that will catch a seed, seeds going round, and a level won](docs/images/screens.png)
 
 - **Buttons:** Up and Down choose a pit, Start sows it, Back opens the pause list.

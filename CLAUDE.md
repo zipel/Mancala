@@ -34,7 +34,7 @@ Not done yet: a store listing, vibration, more languages, Instinct and rectangul
 
 - `source/Board.mc` has the rules twice: `sow()` plays a whole move for the opponent's search, the other functions play it seed by
   seed for the screen. The tests compare both with games recorded by `tools/rules.c`. After changing a rule, change all three and
-  record again (first lines of `rules.c`).
+  `web/src/rules.js`, and record again (first lines of `rules.c`).
 - `Rival.mc`: the search, cut into slices, as the watchdog stops an app that computes for too long. The deepest level looks at up
   to about 1,500 positions per move.
 - `Game.mc`: flow, buttons, storage (`kept`, `alone`, `two`). A press during a movement only ends the movement,
@@ -43,4 +43,8 @@ Not done yet: a store listing, vibration, more languages, Instinct and rectangul
   only in `./build.sh demo`.
 - Made by tools, don't edit by hand: `*.jungle` and `resources-icon/` (`tools/make-watch-files.js`), `resources-digits/`
   (`tools/make-digits.js`), `resources-test/games.json` (`tools/rules.c`).
+- `web/` is the browser version, online at https://zipel.github.io/mancala/ (see `web/README.md`). After a change to the rules, the
+  opponents or the screens: `node web/tools/test.js && node web/tools/build.js preview`, then copy `web/index.html` and
+  `web/preview.png` to `mancala/` in the zipel.github.io repository. `web/src/watch.js` and `web/tools/build.js` are the same files in
+  Dial 2048.
 - Never change the app id in `manifest.xml`.

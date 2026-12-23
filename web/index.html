@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mancala</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Play Mancala, the old seed game, in your browser: against the watch on nine levels, or against a friend. It is being made as a free game for Garmin watches.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mancala">
+<meta property="og:description" content="The old seed game on a round board: against the watch on nine levels, or against a friend. Play it in your browser.">
+<meta property="og:url" content="https://zipel.github.io/mancala/">
+<meta property="og:image" content="https://zipel.github.io/mancala/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b9824a'/%3E%3Ccircle cx='16' cy='16' r='13' fill='%234a2f17'/%3E%3Ccircle cx='11' cy='11' r='4.4' fill='%23ff6b6b'/%3E%3Ccircle cx='21' cy='11' r='4.4' fill='%23ffd166'/%3E%3Ccircle cx='11' cy='21' r='4.4' fill='%234ecdc4'/%3E%3Ccircle cx='21' cy='21' r='4.4' fill='%23c38bff'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--ground:#1e2150;--ink:#fff8ec;--soft:#c9cbe6;--gold:#ffcf33;--wood:#c98f55}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{--w:min(calc(100vw - 20px),430px);overflow:hidden;overflow:clip;display:grid;grid-template-columns:minmax(0,1fr);gap:34px;padding:24px max(16px,4vw) 48px}
+header{text-align:center}
+h1{margin:0;line-height:0}.title{height:clamp(32px,8.4vw,46px);max-width:100%}
+header p{margin:12px auto 0;font-size:18px;color:var(--soft);text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:0 0 12px}
+p,ul,dl{margin:0;max-width:60ch}
+ul{padding-left:1.1em;display:grid;gap:9px}
+li::marker{color:var(--wood)}
+b{font-weight:700}a{color:var(--gold)}
+.small{font-size:14px;color:var(--soft)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-content:start}
+
+/* the watch on the wooden board */
+.stage{justify-items:center;gap:22px}
+.watch{position:relative;isolation:isolate;width:var(--w);height:var(--w);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.board{position:absolute;z-index:-1;width:300%;height:100%;left:-100%;top:0;overflow:visible}
+.strap{position:absolute;left:25%;right:25%;height:26%;background:linear-gradient(90deg,#15171a,#2b2f34 30%,#2b2f34 70%,#15171a);border-radius:14px}
+.strap.top{top:1%}.strap.end{bottom:1%}
+.case{pointer-events:none;position:absolute;inset:7%;border-radius:50%;background:radial-gradient(circle at 34% 26%,#8d949c,#4b5157 42%,#23272b 78%);box-shadow:0 14px 34px #000a,inset 0 0 0 2px #0006}
+.case::after{content:"";position:absolute;inset:4.6%;border-radius:50%;background:#050505;box-shadow:0 0 0 3px #15181b}
+canvas{position:absolute;inset:12.4%;width:75.2%;height:75.2%;border-radius:50%;background:#000;touch-action:pan-y;outline-offset:6px}
+.watch button{position:absolute;width:56px;height:64px;margin:-32px -28px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.watch button::before{content:"";position:absolute;inset:7px 18px;border-radius:7px;background:linear-gradient(90deg,#a8afb6,#5b6168);box-shadow:0 2px 5px #0008;transform:rotate(var(--r));transition:transform .06s}
+.watch button:active::before,.watch button.on::before{transform:rotate(var(--r)) translateX(var(--p))}
+.watch button[disabled]{cursor:default}.watch button[disabled]::before{opacity:.6}
+button:focus-visible,canvas:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:10px}
+canvas:focus-visible{border-radius:50%}
+.names{display:flex;flex-wrap:wrap;max-width:620px;justify-content:center;gap:6px 18px;font-size:15px;color:var(--soft);text-align:center;text-wrap:balance}
+kbd{font:700 13px/1 system-ui,sans-serif;display:inline-block;padding:4px 7px;border-radius:6px;background:var(--ink);color:#1e2150;margin-inline:1px}
+
+/* the text */
+dl{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:7px 14px;align-items:baseline}
+dt{font-weight:700;display:contents}dd{margin:0;color:var(--soft)}
+dl+p{margin-top:10px}
+.g{color:var(--gold)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tools button{width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--wood);color:#1f1003;font:700 18px/1 system-ui,sans-serif;cursor:pointer}
+.tools button:hover{background:#dfa86d}
+.tap{display:none}@media(pointer:coarse){.names span,.mouse,dl kbd{display:none}.names .tap,.tap{display:inline}dl{grid-template-columns:auto minmax(0,1fr)}}
+@media(min-width:720px){main{--w:min(56vw,max(460px,27vw),calc(100vh - 170px));grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px 48px}header,.stage{grid-column:1/-1}}
+@media(min-width:1080px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,.8fr) minmax(0,1fr);padding-inline:max(32px,calc(50vw - 590px))}.side{display:contents}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1><svg xmlns="http://www.w3.org/2000/svg" class="title" viewBox="0 -714 3806 714" fill="currentColor" role="img" aria-label="Mancala" overflow="visible"><path transform="translate(0)" d="M21-101h24q21 0 31-10q9-9 9-29v-367q0-20-9-30q-10-9-31-9h-24v-101h220l147 337l145-337h219v101h-24q-20 0-29 9q-9 10-9 30v367q0 20 9 29q9 10 29 10h24v101h-281v-101h24q39 0 39-37v-268l-98 229h-98l-99-229v268q0 37 40 37h24v101h-282v-101z"/><path transform="translate(774)" d="M11-121q0-74 49-111q49-36 144-42l106-7v-56q0-31-14-45q-14-13-46-13q-35 0-63 19v36h-132v-99q92-56 201-56q108 0 161 47q52 47 52 127v186q0 19 8 27q7 9 24 9h15v99h-133l-14-63q-36 43-76 60q-41 18-109 18q-86 0-129-36q-44-35-44-100zM310-160v-38l-90 7q-35 3-49 16q-15 13-15 41q0 51 64 51q44 0 67-20q23-19 23-57z"/><path transform="translate(1301)" d="M21-102h19q40 0 40-38v-200q0-19-9-28q-9-9-29-9h-21v-103h158l7 65q63-80 183-80q87 0 128 42q40 43 40 126v188q0 37 39 37h23v102h-220v-326q0-38-15-55q-16-16-50-16q-36 0-56 19q-20 19-20 58v181q0 19 8 28q8 9 27 9h20v102h-272v-102z"/><path transform="translate(1911)" d="M21-234q0-127 72-194q72-67 198-67q69 0 116 15q46 16 91 51v114h-132v-56q-16-10-33-14q-17-4-43-4q-51 0-82 39q-31 39-31 116q0 73 38 108q37 35 106 35q78 0 131-38l51 82q-47 35-92 48q-46 14-121 14q-77 0-138-29q-61-28-96-84q-35-56-35-136z"/><path transform="translate(2435)" d="M11-121q0-74 49-111q49-36 144-42l106-7v-56q0-31-14-45q-14-13-46-13q-35 0-63 19v36h-132v-99q92-56 201-56q108 0 161 47q52 47 52 127v186q0 19 8 27q7 9 24 9h15v99h-133l-14-63q-36 43-76 60q-41 18-109 18q-86 0-129-36q-44-35-44-100zM310-160v-38l-90 7q-35 3-49 16q-15 13-15 41q0 51 64 51q44 0 67-20q23-19 23-57z"/><path transform="translate(2962)" d="M21-102h24q21 0 31-10q9-9 9-29v-387q0-20-7-29q-8-8-27-8h-30v-97h222v523q0 37 39 37h24v102h-285v-102z"/><path transform="translate(3279)" d="M11-121q0-74 49-111q49-36 144-42l106-7v-56q0-31-14-45q-14-13-46-13q-35 0-63 19v36h-132v-99q92-56 201-56q108 0 161 47q52 47 52 127v186q0 19 8 27q7 9 24 9h15v99h-133l-14-63q-36 43-76 60q-41 18-109 18q-86 0-129-36q-44-35-44-100zM310-160v-38l-90 7q-35 3-49 16q-15 13-15 41q0 51 64 51q44 0 67-20q23-19 23-57z"/></svg></h1><p>The old seed game, against the watch or a friend.</p></header>
+  <section class="stage" aria-label="The watch">
+    <div class="watch" id="watch">
+      <svg class="board" viewBox="-1500 -500 3000 1000" aria-hidden="true"><defs>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98f55"/><stop offset=".5" stop-color="#ab7039"/><stop offset="1" stop-color="#8e5729"/></linearGradient>
+<radialGradient id="bowl" cy=".62" r=".62"><stop offset="0" stop-color="#7a4c24"/><stop offset="1" stop-color="#371f0e"/></radialGradient>
+<linearGradient id="bowl2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#371f0e"/><stop offset=".75" stop-color="#6d4320"/><stop offset="1" stop-color="#553216"/></linearGradient>
+<linearGradient id="lip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d0f05" stop-opacity=".75"/><stop offset=".55" stop-color="#1d0f05" stop-opacity="0"/><stop offset="1" stop-color="#ffd9a3" stop-opacity=".7"/></linearGradient>
+<radialGradient id="glass" cx=".36" cy=".3" r=".78"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".3" stop-color="#fff" stop-opacity=".08"/><stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
+<clipPath id="shape"><rect x="-1412" y="-384" width="2824" height="768" rx="210" /></clipPath>
+<g id="bead"><ellipse cx="4" cy="10" rx="31" ry="29" fill="#120802" opacity=".45"/><circle r="30" fill="currentColor"/><circle r="30" fill="url(#glass)"/><ellipse cx="-10" cy="-13" rx="7" ry="5" fill="#fff" opacity=".9" transform="rotate(-35 -10 -13)"/></g>
+</defs><rect x="-1412" y="-350" width="2824" height="768" rx="210" fill="#000" opacity=".28"/><rect x="-1412" y="-364" width="2824" height="768" rx="210" fill="#5d3616"/><rect x="-1412" y="-384" width="2824" height="768" rx="210" fill="url(#wood)"/><path d="M-1440 -350C-900 -354 -600 -346 0 -344S900 -356 1440 -354M-1440 -316C-900 -317 -600 -315 0 -309S900 -323 1440 -317M-1440 -289C-900 -278 -600 -300 0 -280S900 -298 1440 -278M-1440 -262C-900 -272 -600 -252 0 -257S900 -267 1440 -272M-1440 -239C-900 -239 -600 -239 0 -232S900 -246 1440 -239M-1440 -216C-900 -227 -600 -205 0 -212S900 -220 1440 -227M-1440 -186C-900 -177 -600 -195 0 -175S900 -197 1440 -177M-1440 -149C-900 -137 -600 -161 0 -139S900 -159 1440 -137M-1440 -127C-900 -118 -600 -136 0 -117S900 -137 1440 -118M-1440 -88C-900 -76 -600 -100 0 -82S900 -94 1440 -76M-1440 -62C-900 -54 -600 -70 0 -59S900 -65 1440 -54M-1440 -36C-900 -32 -600 -40 0 -26S900 -46 1440 -32M-1440 -15C-900 -23 -600 -7 0 -8S900 -22 1440 -23M-1440 8C-900 11 -600 5 0 19S900 -3 1440 11M-1440 44C-900 54 -600 34 0 50S900 38 1440 54M-1440 79C-900 81 -600 77 0 87S900 71 1440 81M-1440 117C-900 129 -600 105 0 125S900 109 1440 129M-1440 146C-900 150 -600 142 0 156S900 136 1440 150M-1440 169C-900 162 -600 176 0 172S900 166 1440 162M-1440 205C-900 205 -600 205 0 208S900 202 1440 205M-1440 224C-900 231 -600 217 0 233S900 215 1440 231M-1440 246C-900 249 -600 243 0 252S900 240 1440 249M-1440 275C-900 261 -600 289 0 280S900 270 1440 261M-1440 300C-900 301 -600 299 0 305S900 295 1440 301M-1440 335C-900 338 -600 332 0 338S900 332 1440 338M-1440 363C-900 372 -600 354 0 372S900 354 1440 372" fill="none" stroke="#5a3214" stroke-width="3.5" opacity=".2" clip-path="url(#shape)"/><rect x="-1412" y="-381" width="2824" height="762" rx="210" fill="none" stroke="#f0c48c" stroke-width="5" opacity=".5"/><g transform="translate(-1074 166)"><circle r="112" fill="none" stroke="#ffcf33" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(0.0 0.0) scale(0.767)" color="#ff6b6b"/></g><g transform="translate(-1074 -166)"><circle r="112" fill="none" stroke="#4fc3f7" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(-43.0 6.1) scale(0.767)" color="#ffd166"/><use href="#bead" transform="translate(-19.1 -39.0) scale(0.767)" color="#4ecdc4"/><use href="#bead" transform="translate(31.2 -30.3) scale(0.767)" color="#c38bff"/><use href="#bead" transform="translate(38.4 20.3) scale(0.767)" color="#8fe36b"/><use href="#bead" transform="translate(-7.5 42.8) scale(0.767)" color="#ff9f5a"/></g><g transform="translate(-838 166)"><circle r="112" fill="none" stroke="#ffcf33" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(9.3 23.8) scale(0.767)" color="#c38bff"/><use href="#bead" transform="translate(-9.3 -23.8) scale(0.767)" color="#8fe36b"/></g><g transform="translate(-838 -166)"><circle r="112" fill="none" stroke="#4fc3f7" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/></g><g transform="translate(-602 166)"><circle r="112" fill="none" stroke="#ffcf33" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(-26.4 24.2) scale(0.767)" color="#7fb2ff"/><use href="#bead" transform="translate(-24.2 -26.4) scale(0.767)" color="#ff6b6b"/><use href="#bead" transform="translate(26.4 -24.2) scale(0.767)" color="#ffd166"/><use href="#bead" transform="translate(24.2 26.4) scale(0.767)" color="#4ecdc4"/></g><g transform="translate(-602 -166)"><circle r="112" fill="none" stroke="#4fc3f7" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(9.3 23.8) scale(0.767)" color="#4ecdc4"/><use href="#bead" transform="translate(-9.3 -23.8) scale(0.767)" color="#c38bff"/></g><g transform="translate(602 166)"><circle r="112" fill="none" stroke="#ffcf33" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(-43.0 6.1) scale(0.767)" color="#4ecdc4"/><use href="#bead" transform="translate(-19.1 -39.0) scale(0.767)" color="#c38bff"/><use href="#bead" transform="translate(31.2 -30.3) scale(0.767)" color="#8fe36b"/><use href="#bead" transform="translate(38.4 20.3) scale(0.767)" color="#ff9f5a"/><use href="#bead" transform="translate(-7.5 42.8) scale(0.767)" color="#7fb2ff"/></g><g transform="translate(602 -166)"><circle r="112" fill="none" stroke="#4fc3f7" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(-43.0 6.1) scale(0.767)" color="#7fb2ff"/><use href="#bead" transform="translate(-19.1 -39.0) scale(0.767)" color="#ff6b6b"/><use href="#bead" transform="translate(31.2 -30.3) scale(0.767)" color="#ffd166"/><use href="#bead" transform="translate(38.4 20.3) scale(0.767)" color="#4ecdc4"/><use href="#bead" transform="translate(-7.5 42.8) scale(0.767)" color="#c38bff"/></g><g transform="translate(838 166)"><circle r="112" fill="none" stroke="#ffcf33" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(9.3 23.8) scale(0.767)" color="#ff9f5a"/><use href="#bead" transform="translate(-9.3 -23.8) scale(0.767)" color="#7fb2ff"/></g><g transform="translate(838 -166)"><circle r="112" fill="none" stroke="#4fc3f7" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(9.3 23.8) scale(0.767)" color="#c38bff"/><use href="#bead" transform="translate(-9.3 -23.8) scale(0.767)" color="#8fe36b"/></g><g transform="translate(1074 166)"><circle r="112" fill="none" stroke="#ffcf33" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(-6.7 28.6) scale(0.767)" color="#ffd166"/><use href="#bead" transform="translate(-21.5 -20.1) scale(0.767)" color="#4ecdc4"/><use href="#bead" transform="translate(28.1 -8.5) scale(0.767)" color="#c38bff"/></g><g transform="translate(1074 -166)"><circle r="112" fill="none" stroke="#4fc3f7" stroke-width="5"/><circle r="99" fill="url(#bowl)"/><circle r="96" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(0.0 0.0) scale(0.767)" color="#ff6b6b"/></g><g transform="translate(1298 0)"><rect x="-90" y="-286" width="180" height="572" rx="90" fill="none" stroke="#ffcf33" stroke-width="5"/><rect x="-76" y="-272" width="152" height="544" rx="76" fill="url(#bowl2)"/><rect x="-73" y="-269" width="146" height="538" rx="73" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(-26.0 -125.0) scale(0.867)" color="#7fb2ff"/><use href="#bead" transform="translate(26.0 -125.0) scale(0.867)" color="#ffd166"/><use href="#bead" transform="translate(0.0 -73.0) scale(0.867)" color="#c38bff"/><use href="#bead" transform="translate(-33.0 -25.0) scale(0.867)" color="#ff9f5a"/><use href="#bead" transform="translate(36.0 -24.0) scale(0.867)" color="#ff6b6b"/><use href="#bead" transform="translate(3.0 25.0) scale(0.867)" color="#4ecdc4"/><use href="#bead" transform="translate(-25.0 74.0) scale(0.867)" color="#8fe36b"/><use href="#bead" transform="translate(37.0 79.0) scale(0.867)" color="#7fb2ff"/><use href="#bead" transform="translate(3.0 123.0) scale(0.867)" color="#ffd166"/></g><g transform="translate(-1298 0)"><rect x="-90" y="-286" width="180" height="572" rx="90" fill="none" stroke="#4fc3f7" stroke-width="5"/><rect x="-76" y="-272" width="152" height="544" rx="76" fill="url(#bowl2)"/><rect x="-73" y="-269" width="146" height="538" rx="73" fill="none" stroke="url(#lip)" stroke-width="7"/><use href="#bead" transform="translate(-37.0 -99.5) scale(0.867)" color="#7fb2ff"/><use href="#bead" transform="translate(35.0 -101.5) scale(0.867)" color="#ffd166"/><use href="#bead" transform="translate(2.0 -50.5) scale(0.867)" color="#c38bff"/><use href="#bead" transform="translate(-26.0 3.5) scale(0.867)" color="#ff9f5a"/><use href="#bead" transform="translate(25.0 -0.5) scale(0.867)" color="#ff6b6b"/><use href="#bead" transform="translate(-2.0 54.5) scale(0.867)" color="#4ecdc4"/><use href="#bead" transform="translate(-4.0 98.5) scale(0.867)" color="#8fe36b"/></g></svg>
+      <i class="strap top"></i><i class="strap end"></i>
+      <button id="b-light" style="left:14.2%;top:28.5%;--r:30deg;--p:3px" disabled aria-label="Light button, not used"></button>
+      <button id="b-up" style="left:6.4%;top:50%;--r:0deg;--p:4px" aria-label="Up"></button>
+      <button id="b-down" style="left:14.2%;top:71.5%;--r:-30deg;--p:3px" aria-label="Down"></button>
+      <button id="b-start" style="left:85.8%;top:28.5%;--r:-30deg;--p:-3px" aria-label="Start"></button>
+      <button id="b-back" style="left:85.8%;top:71.5%;--r:30deg;--p:-3px" aria-label="Back"></button>
+      <div class="case"></div>
+      <canvas id="screen" tabindex="0" role="img" aria-label="Watch screen"></canvas>
+    </div>
+    <p class="names"><span>Click a gold pit to sow its seeds, or use the keys:</span><span><kbd>&larr;</kbd><kbd>&rarr;</kbd> choose</span><span><kbd>Enter</kbd> sow</span><span class="tap">Tap a gold pit to choose it, and tap it again to sow. The buttons work too.</span></p>
+    <p class="sr" id="say" aria-live="polite"></p>
+  </section>
+  <section class="play">
+    <div>
+      <h2>How it plays</h2>
+      <ul>
+        <li>The <b class="g">gold</b> pits at the bottom are yours. Choose one, and its seeds go round, one into each place.</li>
+        <li><b>The last seed falls into your store:</b> you get an extra turn.</li>
+        <li><b>It falls into an empty pit of yours:</b> you also get the seeds in the pit across.</li>
+        <li>White rings show the pit you chose and where its last seed falls. A red ring shows what it catches.</li>
+        <li>When one side is empty, the game is over. Seeds that are left go to the store of their side.</li>
+        <li><b>Most seeds in the store wins.</b> Each win against the watch brings the next of nine levels.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="side">
+    <div>
+      <h2>The watch's buttons</h2>
+      <dl>
+        <dt><span>Start</span> <kbd>P</kbd></dt><dd>sow</dd>
+        <dt><span>Up</span> <kbd>Q</kbd></dt><dd>pit to the left</dd>
+        <dt><span>Down</span> <kbd>A</kbd></dt><dd>pit to the right</dd>
+        <dt><span>Back</span> <kbd>L</kbd></dt><dd>pause</dd>
+      </dl>
+      <p class="small"><span class="mouse">Click them on the drawn watch, or use the keys, which lie the same way.</span><span class="tap">Press them on the drawn watch. Holding Up is pause, too.</span></p>
+    </div>
+    <div>
+      <h2>Try any level</h2>
+      <p>These games don't change your own level.</p>
+      <div class="tools" id="tools" role="group" aria-label="Levels"><button data-level="0" aria-label="Level 1">1</button><button data-level="1" aria-label="Level 2">2</button><button data-level="2" aria-label="Level 3">3</button><button data-level="3" aria-label="Level 4">4</button><button data-level="4" aria-label="Level 5">5</button><button data-level="5" aria-label="Level 6">6</button><button data-level="6" aria-label="Level 7">7</button><button data-level="7" aria-label="Level 8">8</button><button data-level="8" aria-label="Level 9">9</button></div>
+      <p class="small" style="margin-top:28px">Mancala is being made as a free game for Garmin watches. <a href="https://github.com/zipel/Mancala">The code is on GitHub</a>. Your level and your games are kept in this browser only, and the page loads nothing from other sites.</p>
+    </div>
+  </section>
+</main>
+<script>
+/* Made by tools/make-letters.js: outlines of Roboto Regular and of the digits of Roboto Condensed Bold. Copyright Google,
+   Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). For each sign: its width and its shape. */
+const LETTERS = {"text":{"em":2048,"up":1900,"down":500,"cap":1456,"signs":{"0":[1150,"M1034-621q0 325-111 483q-111 158-347 158q-233 0-345-155q-112-154-116-461v-247q0-321 111-477q111-156 348-156q235 0 346 150q111 151 114 465v240zM849-874q0-235-66-343q-66-107-209-107q-142 0-207 107q-65 107-67 329v296q0 236 69 348q68 113 207 113q137 0 204-106q66-106 69-334v-303z"],"1":[1150,"M729 0h-186v-1233l-373 137v-168l530-199h29v1463z"],"2":[1150,"M1075 0h-954v-133l504-560q112-127 155-207q42-79 42-164q0-114-69-187q-69-73-184-73q-138 0-214 78q-77 79-77 219h-185q0-201 130-325q129-124 346-124q203 0 321 106q118 107 118 284q0 215-274 512l-390 423h731v151z"],"3":[1150,"M390-818h139q131-2 206-69q75-67 75-181q0-256-255-256q-120 0-191 68q-72 69-72 182h-185q0-173 127-288q126-114 321-114q206 0 323 109q117 109 117 303q0 95-61 184q-62 89-168 133q120 38 186 126q65 88 65 215q0 196-128 311q-128 115-333 115q-205 0-333-111q-129-111-129-293h186q0 115 75 184q75 69 201 69q134 0 205-70q71-70 71-201q0-127-78-195q-78-68-225-70h-139v-151z"],"4":[1150,"M902-489h202v151h-202v338h-186v-338h-663v-109l652-1009h197v967zM263-489h453v-714l-22 40l-431 674z"],"5":[1150,"M206-730l74-726h746v171h-589l-44 397q107-63 243-63q199 0 316 131q117 132 117 356q0 225-121 354q-122 130-340 130q-193 0-315-107q-122-107-139-296h175q17 125 89 188q72 64 190 64q129 0 203-88q73-88 73-243q0-146-79-235q-80-88-212-88q-121 0-190 53l-49 40l-148-38z"],"6":[1150,"M847-1457v157h-34q-216 4-344 128q-128 124-148 349q115-132 314-132q190 0 304 134q113 134 113 346q0 225-122 360q-123 135-329 135q-209 0-339-161q-130-160-130-413v-71q0-402 172-615q171-212 510-217h33zM604-801q-95 0-175 57q-80 57-111 143v68q0 180 81 290q81 110 202 110q125 0 197-92q71-92 71-241q0-150-72-243q-73-92-193-92z"],"7":[1150,"M1061-1352l-603 1352h-194l601-1304h-788v-152h984v104z"],"8":[1150,"M1004-1076q0 109-57 194q-58 85-156 133q114 49 181 143q66 94 66 213q0 189-127 301q-128 112-336 112q-210 0-336-113q-127-112-127-300q0-118 65-213q64-95 178-144q-97-48-153-133q-56-85-56-193q0-184 118-292q118-108 311-108q192 0 311 108q118 108 118 292zM853-397q0-122-77-199q-78-77-203-77q-125 0-200 76q-76 76-76 200q0 124 74 195q73 71 204 71q130 0 204-72q74-71 74-194zM575-1324q-109 0-176 67q-68 68-68 184q0 111 67 179q66 69 177 69q111 0 178-69q66-68 66-179q0-111-69-181q-69-70-175-70z"],"9":[1150,"M830-640q-58 69-138 111q-81 42-177 42q-126 0-219-62q-94-62-145-175q-51-112-51-248q0-146 56-263q55-117 157-179q102-62 238-62q216 0 341 161q124 162 124 441v54q0 425-168 620q-168 196-507 201h-36v-156h39q229-4 352-120q123-115 134-365zM545-640q93 0 172-57q78-57 114-141v-74q0-182-79-296q-79-114-200-114q-122 0-196 93q-74 94-74 247q0 149 72 245q71 97 191 97z"]," ":[507,""],"!":[527,"M347-411h-167l-13-1045h194l-14 1045zM160-93q0-45 28-76q27-30 81-30q54 0 82 30q28 31 28 76q0 45-28 74q-28 30-82 30q-54 0-81-30q-28-29-28-74z"],"'":[357,"M253-1425l-21 368h-129l1-479h149v111z"],"+":[1161,"M670-781h406v175h-406v460h-186v-460h-406v-175h406v-425h186v425z"],",":[402,"M134 290l-105-72q94-131 98-270v-167h181v145q0 101-49 202q-50 101-125 162z"],"-":[565,"M525-543h-488v-151h488v151z"],".":[539,"M144-97q0-48 29-80q28-32 85-32q57 0 87 32q29 32 29 80q0 46-29 77q-30 31-87 31q-57 0-85-31q-29-31-29-77z"],":":[496,"M134-97q0-48 29-80q28-32 85-32q57 0 87 32q29 32 29 80q0 46-29 77q-30 31-87 31q-57 0-85-31q-29-31-29-77zM135-980q0-48 29-80q28-32 85-32q57 0 87 32q29 32 29 80q0 46-29 77q-30 31-87 31q-57 0-85-31q-29-31-29-77z"],"?":[967,"M357-410q2-119 27-188q25-69 102-153l131-135q84-95 84-204q0-105-55-165q-55-59-160-59q-102 0-164 54q-62 54-62 145h-185q2-162 116-262q113-99 295-99q189 0 295 101q105 102 105 279q0 175-162 345l-109 108q-73 81-73 233h-185zM349-93q0-45 28-76q27-30 81-30q54 0 82 30q28 31 28 76q0 45-28 74q-28 30-82 30q-54 0-81-30q-28-29-28-74z"],"A":[1336,"M973-380h-610l-137 380h-198l556-1456h168l557 1456h-197l-139-380zM421-538h495l-248-681l-247 681z"],"B":[1275,"M169 0v-1456h476q237 0 357 98q119 98 119 290q0 102-58 180q-58 79-158 122q118 33 187 125q68 93 68 221q0 196-127 308q-127 112-359 112h-505zM361-681v524h317q134 0 212-70q77-69 77-191q0-263-286-263h-320zM361-835h290q126 0 202-63q75-63 75-171q0-120-70-175q-70-54-213-54h-284v463z"],"C":[1333,"M1240-462q-27 231-170 356q-144 126-382 126q-258 0-413-185q-156-185-156-495v-140q0-203 73-357q72-154 205-237q133-82 308-82q232 0 372 129q140 130 163 359h-193q-25-174-108-252q-84-78-234-78q-184 0-288 136q-105 136-105 387v141q0 237 99 377q99 140 277 140q160 0 246-73q85-72 113-252h193z"],"D":[1343,"M169 0v-1456h411q190 0 336 84q146 84 226 239q79 155 80 356v93q0 206-79 361q-80 155-227 238q-148 83-344 85h-403zM361-1298v1141h202q222 0 346-138q123-138 123-393v-85q0-248-116-386q-117-137-331-139h-224z"],"E":[1164,"M992-673h-631v516h733v157h-925v-1456h915v158h-723v468h631v157z"],"F":[1132,"M972-643h-611v643h-192v-1456h902v158h-710v498h611v157z"],"G":[1395,"M1244-191q-74 106-206 158q-133 53-309 53q-178 0-316-84q-138-83-213-237q-76-154-78-357v-127q0-329 154-510q153-181 431-181q228 0 367 116q139 117 170 331h-192q-54-289-344-289q-193 0-292 135q-100 136-101 393v119q0 245 112 389q112 145 303 145q108 0 189-24q81-24 134-81v-327h-337v-156h528v534z"],"H":[1460,"M1288 0h-193v-673h-734v673h-192v-1456h192v626h734v-626h193v1456z"],"I":[557,"M375 0h-192v-1456h192v1456z"],"J":[1130,"M779-1456h193v1031q0 209-125 327q-126 118-335 118q-217 0-338-111q-121-111-121-311h192q0 125 69 195q68 70 198 70q119 0 193-75q73-75 74-210v-1034z"],"K":[1284,"M539-677l-178 185v492h-192v-1456h192v720l647-720h232l-573 643l618 813h-230l-516-677z"],"L":[1102,"M362-157h690v157h-883v-1456h193v1299z"],"M":[1788,"M417-1456l476 1188l476-1188h249v1456h-192v-567l18-612l-478 1179h-147l-477-1176l19 609v567h-192v-1456h248z"],"N":[1460,"M1288 0h-193l-733-1122v1122h-193v-1456h193l735 1127v-1127h191v1456z"],"O":[1408,"M1289-681q0 214-72 373q-72 160-204 244q-132 84-308 84q-172 0-305-85q-133-84-206-241q-74-156-76-362v-105q0-210 73-371q73-161 207-247q133-85 305-85q175 0 309 84q133 85 205 245q72 161 72 374v92zM1098-775q0-259-104-398q-104-138-291-138q-182 0-286 138q-105 139-108 385v107q0 251 106 394q105 144 290 144q186 0 288-136q102-135 105-388v-108z"],"P":[1292,"M361-570v570h-192v-1456h537q239 0 375 122q135 122 135 323q0 212-132 326q-133 115-380 115h-343zM361-727h345q154 0 236-73q82-72 82-209q0-130-82-208q-82-78-225-81h-356v571z"],"Q":[1408,"M1281-681q0 211-67 363q-67 153-188 239l260 204l-131 121l-307-244q-72 18-152 18q-172 0-305-85q-133-84-206-241q-74-156-76-362v-105q0-210 73-371q73-161 207-247q133-85 305-85q176 0 310 85q133 85 205 244q72 160 72 373v93zM1089-775q0-257-102-397q-103-139-293-139q-181 0-285 138q-105 139-108 385v107q0 250 105 394q104 144 290 144q186 0 288-136q102-135 105-388v-108z"],"R":[1261,"M703-589h-342v589h-193v-1456h482q246 0 379 112q132 112 132 326q0 136-73 237q-74 101-205 151l342 618v12h-206l-316-589zM361-746h295q143 0 228-74q84-74 84-198q0-135-80-207q-81-72-233-73h-294v552z"],"S":[1215,"M598-649q-247-71-359-175q-113-103-113-255q0-172 138-285q137-112 357-112q150 0 268 58q117 58 182 160q64 102 64 223h-193q0-132-84-208q-84-75-237-75q-142 0-221 62q-80 63-80 174q0 89 76 150q75 62 257 113q181 51 284 112q102 62 152 144q49 82 49 193q0 177-138 283q-138 107-369 107q-150 0-280-58q-130-57-200-157q-71-100-71-227h193q0 132 98 208q97 77 260 77q152 0 233-62q81-62 81-169q0-107-75-166q-75-58-272-115z"],"T":[1222,"M1175-1298h-468v1298h-191v-1298h-467v-158h1126v158z"],"U":[1328,"M1194-1456v990q-1 206-129 337q-129 131-349 147l-51 2q-239 0-381-129q-142-129-144-355v-992h190v986q0 158 87 245q87 88 248 88q163 0 250-87q86-87 86-245v-987h193z"],"V":[1303,"M651-255l416-1201h210l-540 1456h-170l-539-1456h209l414 1201z"],"W":[1817,"M483-459l28 192l41-173l288-1016h162l281 1016l40 176l31-196l226-996h193l-353 1456h-175l-300-1061l-23-111l-23 111l-311 1061h-175l-352-1456h192l230 997z"],"X":[1284,"M644-898l349-558h226l-460 722l471 734h-228l-358-568l-360 568h-227l472-734l-461-722h225l351 558z"],"Y":[1230,"M613-725l380-731h218l-502 913v543h-192v-543l-502-913h220l378 731z"],"Z":[1226,"M313-157h833v157h-1060v-144l798-1154h-785v-158h1015v141l-801 1158z"],"a":[1114,"M808 0q-16-32-26-114q-129 134-308 134q-160 0-262-91q-103-90-103-229q0-169 129-263q128-93 361-93h180v-85q0-97-58-155q-58-57-171-57q-99 0-166 50q-67 50-67 121h-186q0-81 58-157q57-75 156-119q98-44 216-44q187 0 293 93q106 94 110 258v498q0 149 38 237v16h-194zM501-141q87 0 165-45q78-45 113-117v-222h-145q-340 0-340 199q0 87 58 136q58 49 149 49z"],"b":[1149,"M1056-529q0 248-114 398q-114 151-306 151q-205 0-317-145l-9 125h-170v-1536h185v573q112-139 309-139q197 0 310 149q112 149 112 408v16zM871-550q0-189-73-292q-73-103-210-103q-183 0-263 170v468q85 170 265 170q133 0 207-103q74-103 74-310z"],"c":[1072,"M574-131q99 0 173-60q74-60 82-150h175q-5 93-64 177q-59 84-157 134q-99 50-209 50q-221 0-351-148q-131-147-131-403v-31q0-158 58-281q58-123 167-191q108-68 256-68q182 0 303 109q120 109 128 283h-175q-8-105-79-173q-72-67-177-67q-141 0-218 101q-78 102-78 294v35q0 187 77 288q77 101 220 101z"],"d":[1155,"M95-550q0-249 118-401q118-151 309-151q190 0 301 130v-564h185v1536h-170l-9-116q-111 136-309 136q-188 0-306-154q-119-154-119-402v-14zM280-529q0 184 76 288q76 104 210 104q176 0 257-158v-497q-83-153-255-153q-136 0-212 105q-76 105-76 311z"],"e":[1085,"M589 20q-220 0-358-145q-138-144-138-386v-34q0-161 62-288q61-126 172-198q110-71 239-71q211 0 328 139q117 139 117 398v77h-733q4 160 94 258q89 99 227 99q98 0 166-40q68-40 119-106l113 88q-136 209-408 209zM566-950q-112 0-188 81q-76 82-94 229h542v-14q-8-141-76-219q-68-77-184-77z"],"f":[711,"M231 0v-939h-171v-143h171v-111q0-174 93-269q93-95 263-95q64 0 127 17l-10 150q-47-9-100-9q-90 0-139 52q-49 53-49 151v114h231v143h-231v939h-185z"],"g":[1149,"M96-550q0-253 117-403q117-149 310-149q198 0 309 140l9-120h169v1056q0 210-124 331q-125 121-335 121q-117 0-229-50q-112-50-171-137l96-111q119 147 291 147q135 0 211-76q75-76 75-214v-93q-111 128-303 128q-190 0-307-153q-118-153-118-417zM282-529q0 183 75 287q75 105 210 105q175 0 257-159v-494q-85-155-255-155q-135 0-211 105q-76 105-76 311z"],"h":[1128,"M325-951q123-151 320-151q343 0 346 387v715h-185v-716q-1-117-53-173q-53-56-164-56q-90 0-158 48q-68 48-106 126v771h-185v-1536h185v585z"],"i":[497,"M341 0h-185v-1082h185v1082zM141-1369q0-45 28-76q27-31 81-31q54 0 82 31q28 31 28 76q0 45-28 75q-28 30-82 30q-54 0-81-30q-28-30-28-75z"],"j":[489,"M331-1082v1207q0 312-283 312q-61 0-113-18v-148q32 8 84 8q62 0 95-34q32-33 32-116v-1211h185zM127-1369q0-44 28-76q27-31 80-31q54 0 82 31q28 31 28 76q0 45-28 75q-28 30-82 30q-54 0-81-30q-27-30-27-75z"],"k":[1038,"M442-501l-116 121v380h-185v-1536h185v929l99-119l337-356h225l-421 452l470 630h-217l-377-501z"],"l":[497,"M341 0h-185v-1536h185v1536z"],"m":[1795,"M314-1082l5 120q119-140 321-140q227 0 309 174q54-78 141-126q86-48 204-48q356 0 362 377v725h-185v-714q0-116-53-174q-53-57-178-57q-103 0-171 61q-68 62-79 166v718h-186v-709q0-236-231-236q-182 0-249 155v790h-185v-1082h175z"],"n":[1130,"M315-1082l6 136q124-156 324-156q343 0 346 387v715h-185v-716q-1-117-53-173q-53-56-164-56q-90 0-158 48q-68 48-106 126v771h-185v-1082h175z"],"o":[1168,"M91-551q0-159 63-286q62-127 174-196q111-69 254-69q221 0 358 153q136 153 136 407v13q0 158-60 283q-61 126-173 196q-113 70-259 70q-220 0-356-153q-137-153-137-405v-13zM277-529q0 180 84 289q83 109 223 109q141 0 224-111q83-110 83-309q0-178-84-289q-85-110-225-110q-137 0-221 109q-84 109-84 312z"],"p":[1149,"M1054-529q0 247-113 398q-113 151-306 151q-197 0-310-125v521h-185v-1498h169l9 120q113-140 314-140q195 0 309 147q113 147 113 409v17zM869-550q0-183-78-289q-78-106-214-106q-168 0-252 149v517q83 148 254 148q133 0 212-106q78-105 78-313z"],"q":[1164,"M95-550q0-255 117-404q117-148 314-148q192 0 303 129l8-109h170v1498h-185v-516q-112 120-298 120q-196 0-312-153q-117-152-117-404v-13zM280-529q0 186 79 292q78 106 211 106q165 0 252-146v-530q-88-143-250-143q-134 0-213 106q-79 107-79 315z"],"r":[693,"M663-916q-42-7-91-7q-182 0-247 155v768h-185v-1082h180l3 125q91-145 258-145q54 0 82 14v172z"],"s":[1056,"M770-287q0-75-56-117q-57-41-197-71q-141-30-223-72q-83-42-122-100q-40-58-40-138q0-133 113-225q112-92 287-92q184 0 299 95q114 95 114 243h-186q0-76-64-131q-65-55-163-55q-101 0-158 44q-57 44-57 115q0 67 53 101q53 34 192 65q138 31 224 74q86 43 128 103q41 61 41 148q0 145-116 232q-116 88-301 88q-130 0-230-46q-100-46-156-129q-57-82-57-178h185q5 93 75 147q69 55 183 55q105 0 169-43q63-42 63-113z"],"t":[669,"M391-1344v262h202v143h-202v671q0 65 27 97q27 33 92 33q32 0 88-12v150q-73 20-142 20q-124 0-187-75q-63-75-63-213v-671h-197v-143h197v-262h185z"],"u":[1129,"M808-107q-108 127-317 127q-173 0-263-101q-91-100-92-297v-704h185v699q0 246 200 246q212 0 282-158v-787h185v1082h-176l-4-107z"],"v":[992,"M497-251l268-831h189l-388 1082h-141l-392-1082h189l275 831z"],"w":[1539,"M1098-255l208-827h185l-315 1082h-150l-263-820l-256 820h-150l-314-1082h184l213 810l252-810h149l257 827z"],"x":[1015,"M503-687l240-395h216l-354 535l365 547h-214l-250-405l-250 405h-215l365-547l-354-535h214l237 395z"],"y":[969,"M494-271l252-811h198l-435 1249q-101 270-321 270l-35-3l-69-13v-150l50 4q94 0 147-38q52-38 86-139l41-110l-386-1070h202l270 811z"],"z":[1015,"M314-151h633v151h-859v-136l597-793h-588v-153h820v131l-603 800z"]}},"digits":{"em":2048,"up":1900,"down":500,"cap":1456,"signs":{"0":[1036,"M941-602q0 164-31 281q-31 118-87 193q-56 76-133 112q-78 36-171 36q-93 0-171-36q-78-36-134-112q-56-75-87-193q-32-117-32-281v-254q0-163 31-281q31-117 87-193q56-75 134-111q77-35 170-35q93 0 171 35q78 36 134 111q56 76 88 193q31 118 31 281v254zM657-897q0-96-10-162q-10-65-28-106q-18-40-44-58q-26-18-58-18q-32 0-58 18q-26 18-44 58q-18 41-28 106q-10 66-10 162v334q0 97 10 163q10 67 29 108q18 41 44 59q26 18 59 18q32 0 58-18q25-18 43-59q18-41 28-108q9-66 9-163v-334z"],"1":[1036,"M718 0h-284v-1112l-277 107v-236l531-217h30v1458z"],"2":[1036,"M953 0h-858v-200l394-501q42-58 70-106q28-47 45-87q17-40 24-74q7-34 7-66q0-97-33-152q-34-55-97-55q-38 0-66 18q-28 19-47 51q-19 33-28 78q-9 45-9 97h-284q0-99 31-186q30-87 87-152q56-65 138-103q81-38 183-38q100 0 177 28q76 29 128 82q52 53 79 130q26 77 26 173q0 73-19 141q-19 69-54 137q-36 68-87 137q-51 70-115 146l-187 267h495v235z"],"3":[1036,"M347-857h137q78 0 115-55q36-54 36-145q0-40-8-74q-9-33-26-58q-18-24-44-38q-26-14-60-14q-27 0-51 11q-25 11-43 32q-18 21-29 51q-11 30-11 68h-283q0-90 32-164q32-73 87-125q55-51 130-80q74-28 160-28q95 0 174 26q79 27 136 79q56 53 88 130q31 78 31 180q0 48-12 93q-13 46-37 86q-24 41-58 75q-35 35-80 59q103 44 154 132q50 88 50 208q0 102-34 182q-35 80-95 134q-60 55-142 83q-82 29-177 29q-80 0-155-25q-76-25-134-77q-59-52-95-131q-36-78-36-186h283q0 40 11 73q11 34 30 58q19 25 46 39q26 14 58 14q37 0 66-14q29-14 50-40q20-26 31-63q11-36 11-81q0-115-44-166q-45-50-125-50h-137v-228z"],"4":[1036,"M841-550h124v235h-124v315h-283v-315h-482l-13-183l494-958h284v906zM338-550h220v-487l-6 11l-214 476z"],"5":[1036,"M124-716l72-740h705v242h-473l-26 312q12-8 29-18q17-9 39-18q22-8 48-14q25-5 53-5q91 0 161 33q70 33 118 96q47 63 72 154q24 91 24 207q0 97-26 185q-26 88-79 155q-53 67-133 107q-80 40-188 40q-81 0-157-29q-76-28-135-83q-60-55-96-134q-36-79-37-180h280q7 91 45 141q38 50 98 50q40 0 68-21q28-21 46-57q17-36 25-85q7-49 7-106q0-57-10-104q-10-47-31-80q-22-33-54-52q-33-18-78-18q-30 0-52 7q-23 7-39 18q-17 11-29 25q-12 15-22 30l-225-58z"],"6":[1036,"M770-1471v240h-14q-82 0-146 24q-64 25-109 71q-46 47-74 113q-29 67-39 151q42-48 99-76q57-27 128-27q87 0 152 39q65 40 109 107q43 68 65 158q21 90 21 191q0 106-30 197q-30 92-85 159q-55 67-134 105q-79 39-176 39q-101 0-182-42q-81-42-138-119q-57-76-87-183q-31-107-31-236v-112q0-177 42-324q42-147 123-253q80-105 198-164q118-58 270-58h38zM527-741q-54 0-90 34q-37 34-55 84v102q0 154 41 230q41 76 108 76q34 0 62-20q28-19 48-54q19-35 30-83q10-48 10-105q0-58-11-107q-11-48-31-83q-21-35-49-55q-29-19-63-19z"],"7":[1036,"M949-1293l-460 1293h-299l462-1221h-584v-235h881v163z"],"8":[1036,"M911-1069q0 106-45 188q-45 82-124 131q90 51 142 140q52 90 52 211q0 104-31 182q-32 78-87 131q-56 53-132 79q-77 27-167 27q-90 0-167-27q-77-26-133-79q-57-53-89-131q-32-78-32-182q0-121 52-211q52-90 143-140q-80-49-125-131q-45-82-45-188q0-99 29-175q29-76 82-128q52-51 125-78q72-26 158-26q87 0 160 26q72 27 124 78q52 52 81 128q29 76 29 175zM652-421q0-97-36-152q-36-55-99-55q-63 0-99 55q-37 55-37 152q0 97 37 151q36 55 101 55q64 0 99-55q34-54 34-151zM629-1054q0-85-27-136q-28-51-85-51q-54 0-82 49q-28 50-28 138q0 86 28 138q28 53 84 53q56 0 83-53q27-52 27-138z"],"9":[1036,"M290-229q168 0 253-85q84-85 101-249q-41 42-91 67q-50 25-106 25q-87 0-154-37q-67-37-112-103q-45-65-68-155q-23-90-23-195q0-106 30-200q29-93 84-163q54-70 132-111q78-41 174-41q94 0 172 42q78 43 133 121q55 78 86 187q30 110 30 244v102q0 180-40 326q-40 147-120 251q-80 105-199 161q-120 57-279 57h-18v-244h15zM519-693q43 0 76-32q33-32 53-80v-130q0-77-11-135q-11-57-30-95q-20-38-45-57q-26-19-54-19q-33 0-58 23q-26 24-43 62q-17 39-26 89q-9 50-9 103q0 56 9 105q8 49 26 86q18 37 46 58q28 22 66 22z"],"K":[1133,"M527-562l-116 146v416h-294v-1456h294v635l93-157l271-478h360l-417 640l424 816h-349l-266-562z"]}}};
+</script>
+<script>
+/* The rules of Mancala, the same as source/Board.mc on the watch, and its opponent, which values moves like tools/rules.c.
+   Places 0 to 5 are the pits of the lower side, 6 is its store; 7 to 12 and 13 belong to the upper side. Seeds go round 0, 1 ... 13, 0.
+   tools/test.js replays the games that the watch's own tests replay. */
+class Board {
+  static PLACES = 14;
+
+  constructor(starts = 0) {
+    this.seeds = [4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0];
+    this.turn = starts;         // 0: the lower side, 1: the upper side
+    this.over = false;
+    // The move on the screen: the seeds still in the hand and the place where the last one fell.
+    this.hand = 0;
+    this.at = 0;
+  }
+
+  store() {
+    return this.turn === 0 ? 6 : 13;
+  }
+
+  // Whose pit this is.
+  static owner(place) {
+    return place > 6 ? 1 : 0;
+  }
+
+  canSow(pit) {
+    return !this.over && pit >= 0 && pit % 7 !== 6 && Board.owner(pit) === this.turn && this.seeds[pit] > 0;
+  }
+
+  // The place where the next seed falls: not into the other side's store.
+  after(place) {
+    const next = (place + 1) % Board.PLACES;
+    return next === 19 - this.store() ? (next + 1) % Board.PLACES : next;
+  }
+
+  // Where the last seed of this pit falls.
+  landing(pit) {
+    let place = pit;
+    for (let i = this.seeds[pit]; i > 0; i--) place = this.after(place);
+    return place;
+  }
+
+  // The pit across from where the last seed of this pit falls, if that catches something, or -1.
+  prey(pit) {
+    const place = this.landing(pit), n = this.seeds[pit];
+    if (n === 0 || n > 13 || place % 7 === 6 || Board.owner(place) !== this.turn || (place !== pit && this.seeds[place] > 0)) return -1;
+    return place <= pit || this.seeds[12 - place] > 0 ? 12 - place : -1;      // on the way round, the seeds have left one across
+  }
+
+  // How many seeds this pit would catch, its last one included.
+  bounty(pit) {
+    const across = this.prey(pit);
+    return across < 0 ? 0 : 1 + this.seeds[across] + (this.landing(pit) <= pit ? 1 : 0);
+  }
+
+  lift(pit) {
+    this.hand = this.seeds[pit];
+    this.seeds[pit] = 0;
+    this.at = pit;
+  }
+
+  drop() {
+    this.at = this.after(this.at);
+    this.seeds[this.at]++;
+    this.hand--;
+  }
+
+  // How many seeds the last one takes, itself included.
+  caught() {
+    const { at, seeds } = this;
+    return at % 7 === 6 || Board.owner(at) !== this.turn || seeds[at] !== 1 || seeds[12 - at] === 0 ? 0 : 1 + seeds[12 - at];
+  }
+
+  take() {
+    const n = this.caught();
+    if (!n) return;
+    this.seeds[this.store()] += n;
+    this.seeds[12 - this.at] = this.seeds[this.at] = 0;
+  }
+
+  // Is this a new game?
+  untouched() {
+    return this.seeds.every((n, i) => n === (i % 7 === 6 ? 0 : 4));
+  }
+
+  // The seeds left on one side.
+  left(side) {
+    return this.seeds.slice(side * 7, side * 7 + 6).reduce((a, b) => a + b);
+  }
+
+  oneSideEmpty() {
+    return this.left(0) === 0 || this.left(1) === 0;
+  }
+
+  // The end: what is left goes to its owner.
+  sweep() {
+    for (const side of [0, 1]) {
+      this.seeds[side * 7 + 6] += this.left(side);
+      this.seeds.fill(0, side * 7, side * 7 + 6);
+    }
+    this.over = true;
+  }
+
+  // The last seed is down and nothing is left to take. True if the same side plays again.
+  pass() {
+    if (this.at === this.store()) return true;
+    this.turn = 1 - this.turn;
+    return false;
+  }
+
+  // A whole move at once, or the rest of one.
+  finish() {
+    while (this.hand > 0) this.drop();
+    this.take();
+    if (this.oneSideEmpty()) this.sweep();
+    else this.pass();
+  }
+
+  // By how much the lower side leads.
+  lead() {
+    return this.seeds[6] - this.seeds[13];
+  }
+
+  copy() {
+    return Object.assign(new Board(this.turn), this, { seeds: this.seeds.slice() });
+  }
+
+  // ---- keeping ----------------------------------------------------------------------------------------------------------
+
+  pack() {
+    return [this.seeds.slice(), this.turn];
+  }
+
+  // Can this be unpacked? What a browser kept may be from another version, or broken.
+  static isGame(kept) {
+    return Array.isArray(kept) && kept.length === 2 && [0, 1].includes(kept[1]) && Array.isArray(kept[0]) && kept[0].length === Board.PLACES
+      && kept[0].every(n => Number.isInteger(n) && n >= 0) && kept[0].reduce((a, b) => a + b) === 48 && !Board.unpack(kept).oneSideEmpty();
+  }
+
+  static unpack(kept) {
+    return Object.assign(new Board(kept[1]), { seeds: kept[0].slice() });
+  }
+}
+
+const Rival = {
+  // For each level: how many moves it looks ahead, and how often in a hundred it plays anything.
+  LEVELS: [[1, 80], [1, 50], [1, 25], [1, 0], [2, 15], [2, 0], [3, 0], [4, 0], [5, 0]],
+
+  // What a position is worth to the lower side, looking so many moves ahead. A second move in a row counts as one more.
+  worth(board, ahead, low = -99999, high = 99999) {
+    if (board.over) return board.lead() * 100;
+    if (!ahead) return board.lead() * 4;
+    let best = board.turn ? 99999 : -99999;
+    for (let i = 5; i >= 0 && low < high; i--) {
+      const x = Rival.after(board, i, ahead, low, high);
+      if (x === null) continue;
+      if (board.turn) high = Math.min(high, best = Math.min(best, x));
+      else low = Math.max(low, best = Math.max(best, x));
+    }
+    return best;
+  },
+
+  // The same after sowing the pit with this number, 0 to 5, or null if it is empty.
+  after(board, i, ahead, low, high) {
+    const b = board.copy(), pit = b.turn * 7 + i;
+    if (!b.canSow(pit)) return null;
+    b.lift(pit);
+    b.finish();
+    return Rival.worth(b, ahead - 1, low, high);
+  },
+
+  worths(board, ahead) {
+    return [0, 1, 2, 3, 4, 5].map(i => Rival.after(board, i, ahead));
+  },
+
+  // A pit: one of the best, at random. random() is 0 to 1.
+  choose(board, level, random) {
+    const [ahead, slips] = Rival.LEVELS[level], any = list => list[Math.floor(random() * list.length)];
+    let can = [0, 1, 2, 3, 4, 5].filter(i => board.canSow(board.turn * 7 + i));
+    if (can.length > 1 && random() * 100 >= slips) {
+      const worths = Rival.worths(board, ahead).map(x => x === null ? -Infinity : board.turn ? -x : x), top = Math.max(...worths);
+      can = can.filter(i => worths[i] === top);
+    }
+    return board.turn * 7 + any(can);
+  },
+};
+if (typeof module !== 'undefined') module.exports = { Board, Rival };
+</script>
+<script>
+/* How seeds lie in a pit of 36: in one ring, two rings, or a ring round a single one, so that they never cover each other. At most 14 are
+   shown, the number tells the rest. Also used by tools/picture.js. */
+const HEAPS = Array.from({ length: 15 }, (_, n) => {
+  const inner = n < 6 ? n : n < 9 ? 1 : n === 9 ? 2 : n < 13 ? 3 : 4, near = [0, 0, 10, 11.5, 14, 17][inner], far = n < 8 ? 19 : n === 8 ? 21 : n < 11 ? 25 : 27;
+  return Array.from({ length: n }, (_, i) => {
+    const a = i < inner ? 2 * Math.PI * i / inner + 0.6 * n : 2 * Math.PI * (i - inner) / (n - inner) + 0.6 * n + 0.4, r = i < inner ? near : far;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  });
+});
+const heap = n => HEAPS[Math.min(n, 14)];
+if (typeof module !== 'undefined') module.exports = { heap };
+</script>
+<script>
+/* What happens on which press, like source/Game.mc on the watch. view.js draws it, watch.js passes on buttons, keys, clicks and taps.
+   It needs no page, so tools/test.js can play it too. */
+class Game {
+  static MENU = ['Play', 'Two players', 'How to play'];
+  static PAUSE = ['Go on', 'Start again', 'Main menu'];
+  static ASK = ['Go on', 'End this game?', 'Main menu'];
+  static TIPS = 4;              // the pages of rules: the basics, once more, a catch, the end
+
+  // read() gives back what write(x) kept. The rest is for the tests.
+  constructor({ read = () => null, write = () => {}, clock = () => performance.now(), random = Math.random } = {}) {
+    Object.assign(this, { read, write, clock, random });
+    this.mode = 'menu';         // menu, play, pause, over, help
+    this.selected = 0;
+    this.board = null;
+    this.two = false;           // two players on one screen
+    this.practice = -1;         // a level to try from the page, which doesn't count
+    this.chosen = 0;            // the pit that Start sows
+    this.moved = false;         // the player chose it, not the game
+    this.tapped = false;        // with a tap, so that a second tap sows it
+    this.played = -1;           // the pit that was sown last
+    this.page = 0;              // of the rules
+    this.asked = false;         // "Start again" was pressed once: it ends the game, so it takes a second press
+    this.patience = 600;        // for so many ms a new page or the end of a game ignores presses that were meant for the board
+    // Kept between visits.
+    this.level = 0;             // 0 to 8
+    this.row = 0;               // wins in a row on the last level
+    this.seen = 0;              // a bit for each page of rules that a press has closed
+    this.starts = 0;            // two players take turns to start
+    this.games = [null, null];  // the game against the watch and the one for two wait here
+    this.picks = [2, 9];        // the pit that each side chose last; 2 and 9 open well
+    // The end of a game.
+    this.climbed = false;       // a level up
+    this.champion = false;      // the last level is beaten
+    // The movement on the screen.
+    this.movement = '';         // think, sow, take, again, sweep, end, or tip: a rule, the first time it matters
+    this.caught = 0;
+    this.choice = -1;           // the watch's pit
+    this.then = '';             // what a tip interrupted
+    this.deaf = -1e9;           // until then a press was meant for what was on the screen before
+    this.started = 0;
+    this.length = 1;
+    this.load();
+  }
+
+  load() {
+    const kept = this.read(), whole = (n, most) => Number.isInteger(n) && n >= 0 && n <= most ? n : 0;
+    if (!kept || typeof kept !== 'object') return;
+    this.level = whole(kept.level, 8);
+    this.row = whole(kept.row, 1e9);
+    this.seen = whole(kept.seen, 15);
+    this.starts = whole(kept.starts, 1);
+    for (let i = 0; i < 2; i++) if (Board.isGame(kept.games?.[i])) this.games[i] = Board.unpack(kept.games[i]);
+    if ([0, 1].includes(kept.last) && this.games[kept.last]) this.enter(kept.last === 1);         // a game that was left goes on at once
+  }
+
+  // Only between two moves: a hand full of seeds isn't kept.
+  save() {
+    const last = this.board && this.practice < 0 && ['play', 'pause'].includes(this.mode) ? (this.two ? 1 : 0) : -1;
+    const { level, row, seen, starts, games } = this;
+    this.write({ level, row, seen, starts, last, games: games.map(b => b && b.pack()) });
+  }
+
+  // The page goes away, perhaps for good: keeps the game as it will be after the move that is under way. The one on the screen stays as it
+  // is, and goes on if the page comes back.
+  leave() {
+    if (this.mode !== 'play' || this.practice >= 0) return this.save();
+    const board = this.board.copy(), later = Object.assign(Object.create(Game.prototype), this, { board, games: this.games.slice() });
+    later.games[this.two ? 1 : 0] = board;
+    later.stop();
+    later.save();
+  }
+
+  // ---- a game -------------------------------------------------------------------------------------------------------------
+
+  // Goes on with the game that waits, or starts one.
+  enter(two) {
+    const game = this.games[two ? 1 : 0];
+    if (!game) return this.begin(two);
+    this.practice = -1;
+    this.start(game, two);
+  }
+
+  begin(two) {
+    const i = two ? 1 : 0, old = this.games[i];
+    if (!two && old && !old.untouched()) this.row = 0;       // given up
+    this.games[i] = new Board(two ? this.starts : 0);
+    if (two) this.starts = 1 - this.starts;
+    this.practice = -1;
+    this.picks = [2, 9];
+    this.start(this.games[i], two);
+    this.save();
+  }
+
+  // From the page: a level to try. The games that wait stay as they are, and nothing counts.
+  jump(level) {
+    if (this.mode === 'play') this.stop();
+    this.practice = level;
+    this.picks = [2, 9];
+    this.start(new Board(0), false);
+  }
+
+  start(board, two) {
+    this.board = board;
+    this.two = two;
+    this.played = -1;
+    this.movement = '';
+    this.show('play');
+    this.resume();
+  }
+
+  again() {
+    if (this.practice >= 0) this.jump(this.practice);
+    else this.begin(this.two);
+  }
+
+  // The level of the game on the screen.
+  strength() {
+    return this.practice >= 0 ? this.practice : this.level;
+  }
+
+  // The next move, after the first page of the rules if that was never read.
+  resume() {
+    if (!this.explain(0, '')) this.next();
+  }
+
+  // The next move is due.
+  next() {
+    const b = this.board;
+    if (this.practice < 0) this.save();
+    if (b.turn === 1 && !this.two) {
+      this.choice = Rival.choose(b, this.strength(), this.random);
+      return this.move('think', 600);
+    }
+    this.movement = '';
+    this.ready();
+  }
+
+  // A player is on: the pit from last time is chosen, or the next one with seeds.
+  ready() {
+    this.chosen = this.picks[this.board.turn];
+    if (!this.board.canSow(this.chosen)) this.step(1);
+    this.moved = false;
+    this.tapped = false;
+  }
+
+  // The next pit with seeds, to the right (1) or to the left (-1). The upper side's pits run from right to left.
+  step(way) {
+    const b = this.board;
+    let i = this.chosen % 7;
+    for (let n = 0; n < 6; n++) {
+      i = (i + (b.turn === 0 ? way : -way) + 6) % 6;
+      if (b.canSow(b.turn * 7 + i)) return this.pick(b.turn * 7 + i);
+    }
+  }
+
+  pick(pit) {
+    this.moved = true;
+    this.tapped = false;
+    this.chosen = pit;
+    this.picks[Board.owner(pit)] = pit;
+  }
+
+  // The mouse is over this pit. True if a click would sow it.
+  hover(pit) {
+    if (!this.mayChoose() || !this.board.canSow(pit)) return false;
+    if (pit !== this.chosen || !this.moved) this.pick(pit);
+    return true;
+  }
+
+  // A click sows at once: the mouse has shown before what it brings.
+  click(pit) {
+    if (!this.skip() && !this.early()) this.sow(pit);
+  }
+
+  // A tap on a pit chooses it, a second one sows it. That also goes for the pit that is chosen from the start.
+  touch(pit) {
+    if (this.skip() || !this.board.canSow(pit)) return;
+    if (this.tapped && pit === this.chosen) return this.sow(pit);
+    this.pick(pit);
+    this.tapped = true;
+  }
+
+  // Takes the seeds of this pit into the hand.
+  sow(pit) {
+    if (!this.board.canSow(pit)) return;
+    this.pick(pit);
+    this.played = pit;
+    this.board.lift(pit);
+    this.move('sow', this.pace());
+  }
+
+  // The watch sows more slowly, to be watched.
+  pace() {
+    return this.board.turn === 1 && !this.two ? 230 : 160;
+  }
+
+  finish() {
+    const lead = this.board.lead();
+    this.climbed = this.champion = false;
+    if (this.practice < 0) {
+      if (!this.two && lead <= 0) this.row = 0;
+      else if (!this.two && this.level < 8) {
+        this.level++;
+        this.climbed = true;
+      } else if (!this.two) {
+        this.row++;
+        this.champion = true;
+      }
+      this.games[this.two ? 1 : 0] = null;
+    }
+    this.movement = '';
+    this.deaf = this.clock() + this.patience;
+    this.show('over');
+    this.save();
+  }
+
+  early() {
+    return this.clock() < this.deaf;
+  }
+
+  // ---- buttons ------------------------------------------------------------------------------------------------------------
+
+  // up, down, start, back or menu
+  press(button) {
+    const out = button === 'back' || button === 'menu';
+    if (this.mode === 'menu') {
+      if (!out) this.list(button, Game.MENU.length);
+    } else if (this.mode === 'help') {
+      this.page += button === 'up' ? -1 : 1;
+      if (this.page < 0 || this.page >= Game.TIPS || out) this.show('menu', 2);
+    } else if (this.mode === 'pause') {
+      if (out) this.goOn();
+      else this.list(button, Game.PAUSE.length);
+    } else if (this.mode === 'over') {
+      if (this.early()) return;
+      if (button === 'start') this.again();
+      else if (out) this.show('menu', this.two ? 1 : 0);
+    } else if (this.movement === 'tip') {
+      if (!this.early()) this.settle();
+    } else if (out) {
+      this.pause();
+    } else if (!this.skip()) {
+      if (button !== 'start') this.step(button === 'up' ? -1 : 1);
+      else if (!this.early()) this.sow(this.chosen);
+    }
+  }
+
+  // True while a player may choose a pit.
+  mayChoose() {
+    return this.movement === '' || (this.movement === 'again' && (this.two || this.board.turn === 0));
+  }
+
+  // A press during a movement ends it. False if a player may choose, so that the press counts.
+  skip() {
+    if (this.mayChoose()) {
+      if (this.movement === 'again') this.settle();
+      return false;
+    }
+    if (this.movement === 'tip' && this.early()) return true;
+    if (this.movement === 'sow') while (this.board.hand > 1) this.board.drop();
+    if (this.movement !== 'think') this.settle();
+    return true;
+  }
+
+  pause() {
+    this.stop();
+    if (this.mode === 'play') this.show('pause');
+  }
+
+  goOn() {
+    this.show('play');
+    this.next();
+  }
+
+  show(mode, item = 0) {
+    this.mode = mode;
+    this.selected = item;
+    this.asked = false;
+  }
+
+  list(button, size) {
+    if (button === 'start') return this.choose(this.selected);
+    this.point((this.selected + (button === 'up' ? size - 1 : 1)) % size);
+  }
+
+  // This row of the list, not chosen yet.
+  point(item) {
+    if (item !== this.selected) this.asked = false;
+    this.selected = item;
+  }
+
+  // A row of the list on the screen.
+  choose(item) {
+    this.point(item);
+    if (this.mode === 'menu') {
+      if (item < 2) return this.enter(item === 1);
+      this.page = 0;
+      this.show('help');
+    } else if (item === 0) {
+      this.goOn();
+    } else if (item === 2) {
+      this.show('menu', this.two ? 1 : 0);
+      this.save();
+    } else if (this.asked || this.practice >= 0 || this.board.untouched()) {
+      this.again();
+    } else {
+      this.asked = true;
+    }
+  }
+
+  // ---- movements ----------------------------------------------------------------------------------------------------------
+
+  move(kind, ms) {
+    this.movement = kind;
+    this.started = this.clock();
+    this.length = ms;
+  }
+
+  // How far the movement is, 0 to 1.
+  progress() {
+    return Math.min(1, Math.max(0, (this.clock() - this.started) / this.length));
+  }
+
+  // Does something move, or wait for its time?
+  busy() {
+    return this.mode === 'play' && this.movement !== '' && this.movement !== 'tip';
+  }
+
+  // Called for every picture while something moves.
+  frame() {
+    if (!this.busy() || this.progress() < 1) return;
+    const was = this.movement;
+    this.settle();
+    if (!this.movement && was !== 'again' && this.mode === 'play') this.deaf = this.clock() + this.patience / 2; // a press to hurry the last move may come too late
+  }
+
+  // What follows a movement.
+  settle() {
+    const b = this.board, was = this.movement;
+    if (was === 'think') {
+      this.sow(this.choice);
+    } else if (was === 'sow') {
+      b.drop();
+      if (b.hand > 0) return this.move('sow', this.pace());
+      this.caught = b.caught();
+      if (this.caught) this.move('take', 800);
+      else this.land();
+    } else if (was === 'take') {
+      b.take();
+      if (!this.explain(2, 'take')) this.land();
+    } else if (was === 'again') {
+      this.next();
+    } else if (was === 'sweep') {
+      b.sweep();
+      this.move('end', 1500);
+    } else if (was === 'end') {
+      this.finish();
+    } else if (was === 'tip') {
+      this.seen |= 1 << this.page;
+      if (this.then === 'take') this.land();
+      else if (this.then === 'sweep') this.move('sweep', 900);
+      else this.next();
+    }
+  }
+
+  // The last seed is down, and a catch is in the store.
+  land() {
+    const b = this.board;
+    if (b.oneSideEmpty()) {
+      if (!this.explain(3, 'sweep')) this.move('sweep', 900);
+    } else if (!b.pass()) {
+      this.next();
+    } else if (!this.explain(1, 'again')) {
+      if (this.two || b.turn === 0) this.ready();            // a press already counts, so the rings show for which pit
+      this.move('again', 700);
+    }
+  }
+
+  // Shows a rule the first time it matters. False if it was read before.
+  explain(tip, then) {
+    if (this.seen & (1 << tip)) return false;
+    this.page = tip;
+    this.then = then;
+    this.deaf = this.clock() + this.patience;
+    this.movement = 'tip';
+    return true;
+  }
+
+  // Ends the move that is under way, at once and without showing the rest of it.
+  stop() {
+    const stage = this.movement === 'tip' ? this.then : this.movement;
+    if (['sow', 'take', 'sweep'].includes(stage)) this.board.finish();
+    this.movement = '';
+    if (this.board.over) this.finish();                      // or it was the last look at the board
+  }
+}
+if (typeof module !== 'undefined') module.exports = { Game };
+</script>
+<script>
+/* The drawn watch: its screen, a canvas with the 454 x 454 pixels of a fēnix 8 47 mm, text in the watch's own letters, lists, and the
+   five buttons, keys, mouse and taps. The same file is in Dial 2048 and Mancala, as source/Sheet.mc is on the watch. */
+const Watch = (() => {
+  const SIZE = 454, M = SIZE / 2, SMALL = 31, LARGE = 52;    // the text sizes that a fēnix 8 uses in these games
+  const $ = id => document.getElementById(id), cv = $('screen'), c = cv.getContext('2d');
+  const finger = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let ratio = 1, list = null;
+
+  // ---- drawing ------------------------------------------------------------------------------------------------------------
+
+  function clean() {
+    const size = Math.round((cv.clientWidth || 340) * Math.min(3, devicePixelRatio || 1));
+    if (cv.width !== size || cv.height !== size) cv.width = cv.height = size;      // a new canvas is 300 x 150
+    ratio = size / SIZE;
+    list = null;
+    c.setTransform(ratio, 0, 0, ratio, 0, 0);
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, SIZE, SIZE);
+  }
+
+  function disc(x, y, r, color) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(x, y, r, 0, 7);
+    c.fill();
+  }
+
+  function slab(left, top, w, h, r, color) {
+    c.fillStyle = color;
+    c.beginPath();
+    if (c.roundRect) c.roundRect(left, top, w, h, r);
+    else c.rect(left, top, w, h);                            // Safari before 16
+    c.fill();
+  }
+
+  const shapes = new Map(), NOTHING = [0, ''];
+  const width = (s, size, font = LETTERS.text) => [...String(s)].reduce((sum, sign) => sum + (font.signs[sign] || NOTHING)[0], 0) * size / font.em;
+
+  // Text round this point.
+  function write(s, x, y, size, color, font = LETTERS.text) {
+    const k = size / font.em, base = font === LETTERS.digits ? font.cap / 2 : (font.up - font.down) / 2;
+    let at = x - width(s, size, font) / 2;
+    c.save();
+    c.fillStyle = color;
+    for (const sign of String(s)) {
+      const [wide, path] = font.signs[sign] || NOTHING;
+      if (!shapes.has(path)) shapes.set(path, new Path2D(path));
+      c.setTransform(ratio * k, 0, 0, ratio * k, ratio * at, ratio * (y + base * k));
+      c.fill(shapes.get(path));
+      at += wide * k;
+    }
+    c.restore();
+  }
+
+  // A line in the middle, smaller if the round screen has no room for it, also beside the sign for the Start button.
+  function line(s, y, size, color) {
+    for (; size > 20; size--) {
+      const edge = Math.abs(y - M) + size * 0.39, room = 2 * Math.sqrt(Math.max(0, M * M - edge * edge)) - 10;
+      if (width(s, size) <= (y > 80 && y < 155 ? Math.min(room, 336) : room)) break;
+    }
+    write(s, M, y, size, color);
+  }
+
+  // Garmin's sign for the Start button: a short arc at the edge of the screen, next to it.
+  function startHint() {
+    c.lineCap = 'round';
+    for (const [w, color] of [[17, '#000'], [7, '#fff']]) {
+      c.strokeStyle = color;
+      c.lineWidth = w;
+      c.beginPath();
+      c.arc(M, M, 217, -0.65, -0.4);
+      c.stroke();
+    }
+  }
+
+  function rows(items, chosen, top) {
+    list = { top, size: items.length };
+    items.forEach((s, i) => {
+      const y = top + 48 * i;
+      if (i === chosen) slab(62, y - 22, 330, 44, 16, '#26304a');
+      write(s, M, y, SMALL, i === chosen ? '#fff' : '#a9b2c3');
+    });
+    startHint();
+  }
+
+  // The row of the list at this height, or -1.
+  function rowAt(y, from = list) {
+    const i = from ? Math.floor((y - from.top) / 48 + 0.5) : -1;
+    return i >= 0 && from && i < from.size ? i : -1;
+  }
+
+  // ---- buttons, keys, mouse and taps ----------------------------------------------------------------------------------------
+
+  // The game: paint() draws it, busy() is true while something moves, press(button), click(x, y, with a mouse or not), and leave()
+  // when the page goes away, perhaps for good.
+  let game = null, raf = 0;
+  const watch = { SIZE, M, SMALL, LARGE, c, $, finger, still, disc, slab, width, write, line, startHint, rows, rowAt, show, start, say, focus, mouse: null }; // mouse: where it points, until a key is used
+
+  function show() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    clean();
+    cv.style.cursor = game.paint() ? 'pointer' : 'default';  // true if there is something to click under the mouse
+    if (game.busy()) raf = requestAnimationFrame(show);
+  }
+
+  function use(button) {
+    watch.mouse = null;
+    game.press(button);
+    show();
+  }
+
+  function say(text) {
+    if ($('say').textContent !== text) $('say').textContent = text;
+  }
+
+  function focus() {
+    cv.focus({ preventScroll: true });
+    $('watch').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }
+
+  // Q, A, P and L lie like the watch's buttons.
+  const KEYS = { KeyQ: 'up', KeyA: 'down', KeyP: 'start', KeyL: 'back', ArrowUp: 'up', ArrowLeft: 'up', ArrowDown: 'down', ArrowRight: 'down',
+    Enter: 'start', NumpadEnter: 'start', Space: 'start', Backspace: 'back', Escape: 'menu' };
+
+  function listen() {
+    addEventListener('keydown', e => {
+      const button = KEYS[e.code];
+      if (!button || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target.closest?.('button, a') && ['Enter', 'NumpadEnter', 'Space'].includes(e.code)) return;    // that presses the button on the page
+      e.preventDefault();
+      if (e.repeat && !e.code.startsWith('Arrow')) return;   // holding a key is one press, as on the watch
+      const el = $('b-' + (button === 'menu' ? 'back' : button));
+      el.classList.add('on');
+      setTimeout(() => el.classList.remove('on'), 110);
+      use(button);
+    });
+    for (const button of ['up', 'down', 'start', 'back']) {
+      const el = $('b-' + button);
+      let timer = 0, held = false;
+      el.addEventListener('pointerdown', () => {
+        held = false;
+        if (button === 'up') timer = setTimeout(() => { held = true; use('menu'); }, 550);        // holding Up is the menu button
+      });
+      for (const name of ['pointerup', 'pointerleave', 'pointercancel']) el.addEventListener(name, () => clearTimeout(timer));
+      el.addEventListener('click', e => {
+        if (!held) use(button);
+        held = false;
+        if (e.detail) cv.focus({ preventScroll: true });     // or Enter would press this button again
+      });
+      el.addEventListener('contextmenu', e => e.preventDefault());
+    }
+    let down = null;
+    const spot = e => {
+      const r = cv.getBoundingClientRect();
+      return { x: (e.clientX - r.left) / r.width * SIZE, y: (e.clientY - r.top) / r.height * SIZE };
+    };
+    cv.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse') return;
+      watch.mouse = spot(e);
+      show();
+    });
+    cv.addEventListener('pointerleave', () => {
+      if (!watch.mouse) return;
+      watch.mouse = null;
+      show();
+    });
+    cv.addEventListener('pointerdown', e => { down = e.button ? null : spot(e); });
+    cv.addEventListener('pointercancel', () => { down = null; });
+    cv.addEventListener('pointerup', e => {
+      const from = down, to = spot(e), mouse = e.pointerType === 'mouse';
+      down = null;
+      if (!from) return;
+      const dx = to.x - from.x, dy = to.y - from.y;
+      if (Math.hypot(dx, dy) < 40) {
+        watch.mouse = mouse ? to : null;
+        game.click(to.x, to.y, mouse);
+        show();
+      } else if (!mouse && dx > 60 && Math.abs(dy) < dx / 2) {
+        use('back');            // a swipe to the right, as everywhere on the watch
+      }
+    });
+    addEventListener('pagehide', () => game.leave());
+    addEventListener('pageshow', () => show());              // also back from another page, as it was left
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) game.leave();
+      else show();
+    });
+    new ResizeObserver(() => show()).observe(cv);
+  }
+
+  function start(it) {
+    game = it;
+    listen();
+    show();
+  }
+
+  return watch;
+})();
+</script>
+<script>
+/* Draws the game, like source/GameView.mc on the watch, and starts it. The places lie in a ring round the dial: the lower side's pits from
+   left to right along the bottom, its store at 3 o'clock, the upper side's pits from right to left along the top, its store at 9 o'clock. */
+{
+  const { c, M, SMALL, LARGE, $, disc, slab, write, line, rows, rowAt, startHint } = Watch;
+  const INK = '#fff', SOFT = '#a9b2c3', DIM = '#4a5163', GOLD = '#ffcf33', RED = '#ff4b4b', GREEN = '#7ed957', BUTTON = '#2c6fc4';
+  const SIDES = [GOLD, '#4fc3f7'], RIMS = ['#7a6220', '#23607f'], BOWLS = ['#2a230f', '#0f2430'];   // the stores, the rims of the pits, the pits
+  const SEEDS = ['#ff6b6b', '#ffd166', '#4ecdc4', '#c38bff', '#8fe36b', '#ff9f5a', '#7fb2ff'];
+  const [S, L, XL] = [34, LARGE, 58];                        // digits beside a pit, a catch, a store
+  const RING = 178, STORES = 150, COUNTS = 124, PIT = 36, WIDE = 129;        // how far pits, stores and numbers are from the middle; the size of a pit and a store
+
+  const KEY = 'mancala';
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+  const keep = x => { try { localStorage.setItem(KEY, JSON.stringify(x)); } catch { /* no storage: play without it */ } };
+  const game = new Game({ read, write: keep });
+
+  // ---- places and seeds -----------------------------------------------------------------------------------------------------
+
+  // The point at this place of the ring, also between two places, so far from the middle.
+  function around(place, far) {
+    const a = (place - 6) * 2 * Math.PI / Board.PLACES;
+    return [M + far * Math.cos(a), M - far * Math.sin(a)];
+  }
+  const radius = place => place % 7 === 6 ? STORES : RING;
+
+  const digits = (s, x, y, size, color) => write(s, x, y, size, color, LETTERS.digits);
+
+  // Seeds that lie here. Which colours they have depends on the place, so a pit keeps its look.
+  function drawSeeds(x, y, n, place) {
+    const r = n < 9 ? 9 : 8;                                 // many seeds are a little smaller
+    heap(n).forEach(([dx, dy], i) => {
+      disc(x + dx, y + dy, r, SEEDS[(place * 3 + i) % SEEDS.length]);
+      disc(x + dx - 3, y + dy - 3, 2, INK);                  // glass
+    });
+  }
+
+  // ---- the board ------------------------------------------------------------------------------------------------------------
+
+  function drawBoard() {
+    const b = game.board, moving = game.movement, free = game.mayChoose(), still = Watch.still;
+    const t = !moving || still ? 0 : game.progress();        // for people who want little movement, seeds hop from place to place
+    const target = free ? b.landing(game.chosen) : -1, prey = free ? b.prey(game.chosen) : -1;
+    const leaves = i => moving === 'sweep' || (moving === 'take' && (i === b.at || i === 12 - b.at));
+    for (let i = 0; i < Board.PLACES; i++) {
+      if (i % 7 === 6) drawStore(i, b.seeds[i], i === target || (moving === 'again' && i === b.at));
+      else drawPit(i, leaves(i) ? 0 : b.seeds[i], free && i === game.chosen ? 5 : i === target || (moving === 'take' && leaves(i)) ? 2 : 0, i === prey);
+    }
+    if (moving === 'sow') {
+      const next = b.after(b.at), step = (next - b.at + Board.PLACES) % Board.PLACES;
+      const [x, y] = around(b.at + t * step, radius(b.at) * (1 - t) + radius(next) * t);
+      disc(x, y, PIT - 2, INK);
+      disc(x, y, PIT - 5, '#000');
+      drawSeeds(x, y, b.hand, game.played);
+    } else if (moving === 'take' || moving === 'sweep') {
+      const k = moving === 'sweep' ? t : Math.max(0, (t - 0.4) / 0.6);
+      for (let i = 0; i < Board.PLACES; i++) {
+        if (i % 7 === 6 || !b.seeds[i] || !leaves(i)) continue;
+        const from = around(i, RING), to = around(moving === 'sweep' ? Board.owner(i) * 7 + 6 : b.store(), STORES);
+        drawSeeds(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, b.seeds[i], i);
+      }
+    }
+    drawMiddle(b, moving);
+  }
+
+  // mark: the width of the white ring round it, 5 if it is chosen, 2 if the last seed falls here. The ring is red if that would catch these seeds.
+  function drawPit(place, n, mark, prey) {
+    const side = Board.owner(place), [x, y] = around(place, RING), marked = mark > 0 || prey;
+    const last = place === game.played && game.mayChoose() && side !== game.board.turn; // the other side's last move
+    if (marked) disc(x, y, PIT - 2 + (prey ? 3 : mark), prey ? RED : INK);
+    disc(x, y, PIT - 2, marked ? '#000' : last ? SIDES[side] : RIMS[side]);
+    disc(x, y, PIT - (last && !prey ? 7 : 5), BOWLS[side]);
+    if (!n) return;
+    drawSeeds(x, y, n, place);
+    digits(n, ...around(place, COUNTS), S, mark === 5 ? INK : SIDES[side]);
+  }
+
+  function drawStore(place, n, marked) {
+    const side = Board.owner(place), left = side ? 13 : 312, h = 2 * PIT;
+    if (marked) {
+      slab(left - 5, M - h / 2 - 5, WIDE + 10, h + 10, h / 2 + 5, INK);
+      slab(left - 2, M - h / 2 - 2, WIDE + 4, h + 4, h / 2 + 2, '#000');
+    }
+    slab(left, M - h / 2, WIDE, h, h / 2, SIDES[side]);
+    digits(n, left + WIDE / 2, M, XL, '#000');
+  }
+
+  // Whose turn it is, or what is happening.
+  function drawMiddle(b, moving) {
+    const color = SIDES[b.turn];
+    if (moving === 'sow') digits(b.hand, M, M, XL, color);
+    else if (moving === 'take') write(`+${game.caught}`, M, M, L, color);
+    else if (moving === 'sweep' || moving === 'end') block('The', 'end', INK);
+    else if (moving === 'again') block('Extra', 'turn!', color);
+    else block(...outlook(b, moving), color);
+    if (!moving && game.tapped) write('Tap again', M, M + 66, SMALL, INK);
+  }
+
+  // What the pit that the player just chose would bring, if that is more than usual, or whose turn it is.
+  function outlook(b, moving) {
+    if (game.moved && !moving) {
+      const n = b.bounty(game.chosen);
+      if (n) return ['Catches', n];
+      if (b.landing(game.chosen) === b.store()) return ['Extra', 'turn'];
+    }
+    if (game.two) return [b.turn ? 'Blue' : 'Gold', 'plays'];
+    return b.turn ? ['Watch', 'plays'] : ['Your', 'turn'];
+  }
+
+  function block(above, below, color) {
+    write(above, M, M - 16, SMALL, color);
+    write(below, M, M + 16, SMALL, color);
+  }
+
+  // ---- the other screens ----------------------------------------------------------------------------------------------------
+
+  const levelName = () => `Level ${game.strength() + 1} of 9`;
+
+  function drawMenu() {
+    disc(M, 64, 40, '#b9824a');
+    disc(M, 64, 33, '#4a2f17');
+    for (let i = 0; i < 4; i++) disc(M + (i % 2 ? 13 : -13), i < 2 ? 51 : 77, 11, SEEDS[i]);
+    line('Mancala', 140, LARGE, INK);
+    rows(Game.MENU, game.selected, 208);
+    if (game.selected > 1) return;
+    const two = game.selected === 1, b = game.games[game.selected], [low, high] = two ? ['Gold', 'blue'] : ['You', 'watch'];
+    line(b && !b.untouched() ? `${low} ${b.seeds[6]}, ${high} ${b.seeds[13]}` : two ? 'On one screen' : `Level ${game.level + 1} of 9`, 386, SMALL, GOLD);
+  }
+
+  function drawPause() {
+    line(game.two ? 'Two players' : levelName(), 100, SMALL, GOLD);
+    rows(game.asked ? Game.ASK : Game.PAUSE, game.selected, 184);
+  }
+
+  // The rules. Those about an extra turn and a catch are about the watch if that is what just happened.
+  const RULES = {
+    1: [['Extra turn', 'If your last seed falls', 'into your own store,', 'you get an extra turn.'], ['Extra turn', "The watch's last seed", 'fell into its own store:', 'it gets an extra turn.']],
+    2: [['A catch', 'If your last seed falls', 'into an empty pit of yours,', 'you also get the seeds', 'in the pit across.'], ['A catch', "The watch's last seed", 'fell into its own empty pit:', 'it also gets the seeds', 'in the pit across.']],
+    3: [['The end', 'When one side is empty,', 'the game is over.', 'Seeds that are left go', 'to the store of their side.']],
+  };
+  const rule = () => {
+    const byWatch = game.mode === 'play' && !game.two && game.board.turn === 1 ? 1 : 0;
+    return RULES[game.page][byWatch] || RULES[game.page][0];
+  };
+
+  function drawPage() {
+    if (game.page === 0) {
+      ['Choose a gold pit.', 'Its seeds go round,', 'one into each place.'].forEach((s, i) => line(s, 78 + 44 * i, SMALL, INK));
+      ['Most seeds in the', 'gold store: you win.'].forEach((s, i) => line(s, 220 + 44 * i, SMALL, GOLD));
+      (Watch.finger ? ['Tap a pit: choose', 'Tap again: sow'] : ['Click a pit', 'to sow its seeds']).forEach((s, i) => line(s, 318 + 44 * i, SMALL, SOFT));
+    } else {
+      rule().forEach((s, i) => line(s, i ? 76 + 44 * i : 66, SMALL, i ? INK : GOLD));
+      drawExample(game.page);
+    }
+    if (game.mode === 'help') for (let i = 0; i < Game.TIPS; i++) disc(M + 24 * i - 12 * (Game.TIPS - 1), 416, i === game.page ? 7 : 4, i === game.page ? GOLD : SOFT);
+    startHint();
+  }
+
+  // The rule as a small picture under its text, with the rings that show it on the board.
+  function drawExample(page) {
+    if (page === 1) {                                        // one seed each into two pits and into the store
+      drawBowl(124, 318, 0, 1);
+      drawBowl(192, 318, 0, 1);
+      slab(238, 285, 108, 66, 33, INK);
+      slab(241, 288, 102, 60, 30, '#000');
+      drawLittleStore(292, 318, 0, '+1');
+    } else if (page === 2) {                                 // the last seed and those across go to the store
+      drawBowl(150, 305, 1, 3, RED);
+      drawBowl(150, 371, 0, 1, INK);
+      c.fillStyle = INK;
+      c.beginPath();
+      c.moveTo(224, 338);
+      c.lineTo(206, 326);
+      c.lineTo(206, 350);
+      c.fill();
+      c.fillRect(188, 335, 20, 7);
+      drawLittleStore(292, 338, 0, '+4');
+    } else {                                                 // each side has its store
+      drawLittleStore(172, 338, 1, '+3');
+      drawLittleStore(282, 338, 0, '+5');
+    }
+  }
+
+  function drawBowl(x, y, side, n, ring) {
+    if (ring) disc(x, y, 32, ring);
+    disc(x, y, 28, ring ? '#000' : RIMS[side]);
+    disc(x, y, 25, BOWLS[side]);
+    drawSeeds(x, y, n, side + 1);
+  }
+
+  function drawLittleStore(x, y, side, label) {
+    slab(x - 48, y - 27, 96, 54, 27, SIDES[side]);
+    write(label, x, y, SMALL, '#000');
+  }
+
+  function drawOver() {
+    const b = game.board, lead = b.lead(), won = lead > 0, tried = game.practice >= 0;
+    line(!lead ? 'A draw' : game.two ? (won ? 'Gold wins!' : 'Blue wins!') : won ? 'You win!' : 'The watch wins', 68, LARGE, lead ? SIDES[won ? 0 : 1] : INK);
+    for (const side of [0, 1]) {
+      const x = M + (side ? 62 : -62);
+      digits(b.seeds[side * 7 + 6], x, 136, XL, SIDES[side]);
+      write((game.two ? ['Gold', 'Blue'] : ['You', 'Watch'])[side], x, 180, SMALL, SOFT);
+    }
+    if (!game.two) {
+      const note = tried ? 'A try-out, not counted' : game.climbed ? `Level ${game.level} beaten` : !game.champion ? levelName() : game.row > 1 ? `Wins in a row: ${game.row}` : 'All nine levels beaten';
+      line(note, 232, SMALL, game.climbed || game.champion ? GREEN : SOFT);
+      const done = game.champion ? 9 : game.level;
+      for (let i = 0; i < 9; i++) {
+        disc(M + 26 * (i - 4), 276, 8, i < done ? GREEN : DIM);
+        if (i >= done) disc(M + 26 * (i - 4), 276, 6, '#000');
+      }
+    }
+    slab(107, 314, 240, 62, 31, BUTTON);
+    write(game.climbed ? `Level ${game.level + 1}` : 'Play again', M, 345, SMALL, INK);
+    startHint();
+  }
+
+  // ---- mouse and taps -------------------------------------------------------------------------------------------------------
+
+  // The place at this point, or -1 in the middle.
+  function placeAt(x, y) {
+    if (Math.hypot(x - M, y - M) < 90) return -1;
+    return (Math.round(Math.atan2(M - y, x - M) / (2 * Math.PI) * Board.PLACES) + 6 + Board.PLACES) % Board.PLACES;
+  }
+
+  function click(x, y, mouse) {
+    if (game.mode === 'menu' || game.mode === 'pause') {
+      const item = rowAt(y);
+      if (item >= 0) game.choose(item);
+    } else if (game.mode === 'over') {
+      if (y > 296) game.press('start');
+    } else if (game.mode === 'help' || game.movement === 'tip') {
+      game.press('start');
+    } else if (mouse) {
+      game.click(placeAt(x, y));
+    } else {
+      game.touch(placeAt(x, y));
+    }
+  }
+
+  // The mouse chooses a pit and moves through lists, before it clicks. True if a click would do something here.
+  function follow({ x, y }) {
+    if (game.mode === 'menu' || game.mode === 'pause') {
+      const item = rowAt(y, { top: game.mode === 'menu' ? 208 : 184, size: 3 });
+      if (item >= 0) game.point(item);
+      return item >= 0;
+    }
+    if (game.mode === 'over') return y > 296;
+    return game.mode === 'help' || game.movement === 'tip' || game.hover(placeAt(x, y));
+  }
+
+  // ---- for screen readers ---------------------------------------------------------------------------------------------------
+
+  const pitName = place => `Pit ${place > 6 ? 13 - place : place + 1}`;     // from the left
+  const seeds = n => `${n} seed${n === 1 ? '' : 's'}`;
+  function tell() {
+    const b = game.board;
+    if (game.mode === 'menu') return `Mancala. ${Game.MENU[game.selected]}`;
+    if (game.mode === 'pause') return `Pause. ${(game.asked ? Game.ASK : Game.PAUSE)[game.selected]}`;
+    if (game.mode === 'over') return `The end. ${game.two ? 'Gold' : 'You'} ${b.seeds[6]}, ${game.two ? 'blue' : 'watch'} ${b.seeds[13]}. Press Start to play again.`;
+    if (game.mode === 'help' || game.movement === 'tip') return game.page ? rule().join(' ') : 'Choose a gold pit. Its seeds go round, one into each place. Most seeds in the gold store: you win.';
+    if (game.movement) return '';
+    const n = b.bounty(game.chosen), brings = n ? `, catches ${n}` : b.landing(game.chosen) === b.store() ? ', extra turn' : '';
+    const last = game.played >= 0 && Board.owner(game.played) !== b.turn ? ` ${game.two ? 'The other side' : 'The watch'} sowed ${pitName(game.played).toLowerCase()}.` : '';
+    return `${game.two ? (b.turn ? 'Blue plays.' : 'Gold plays.') : 'Your turn.'}${last} ${pitName(game.chosen)}: ${seeds(b.seeds[game.chosen])}${brings}. Stores: ${b.seeds[6]} and ${b.seeds[13]}.`;
+  }
+
+  // ---- start ----------------------------------------------------------------------------------------------------------------
+
+  function paint() {
+    game.frame();
+    const hot = Watch.mouse ? follow(Watch.mouse) : false;
+    if (game.mode === 'menu') drawMenu();
+    else if (game.mode === 'pause') drawPause();
+    else if (game.mode === 'over') drawOver();
+    else if (game.mode === 'help' || game.movement === 'tip') drawPage();
+    else drawBoard();
+    const text = tell();
+    if (text) Watch.say(text);
+    return hot;
+  }
+
+  // A level to try, from the buttons on the page.
+  $('tools').addEventListener('click', e => {
+    const level = e.target.closest('button')?.dataset.level;
+    if (!level) return;
+    game.jump(+level);
+    Watch.show();
+    Watch.focus();
+  });
+
+  Watch.start({ paint, busy: () => game.busy(), press: b => game.press(b), click, leave: () => game.leave() });
+  window.mancala = { game, Watch };                          // for tests in the browser's console
+}
+</script>
+</body>
+</html>
