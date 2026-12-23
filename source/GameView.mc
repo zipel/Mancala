@@ -122,6 +122,7 @@ class GameView extends Sheet {
         var t = _game.progress();
         var free = _game.mayChoose();
         var target = free ? b.landing(_game.chosen) : -1;
+        var prey = free ? b.prey(_game.chosen) : -1;
         var flying = moving == MOVE_TAKE ? (t < 0.4 ? 0.0 : (t - 0.4) / 0.6) : (moving == MOVE_SWEEP ? t : -1.0);
         for (var i = 0; i < Board.PLACES; i++) {
             if (i % 7 == 6) {
@@ -130,7 +131,7 @@ class GameView extends Sheet {
             }
             var leaves = moving == MOVE_SWEEP || (moving == MOVE_TAKE && (i == b.at || i == 12 - b.at));
             var mark = free && i == _game.chosen ? 5 : (i == target || (leaves && moving == MOVE_TAKE) ? 2 : 0);
-            drawPit(dc, i, leaves ? 0 : b.seeds[i], mark);
+            drawPit(dc, i, leaves ? 0 : b.seeds[i], mark, i == prey);
         }
         if (moving == MOVE_SOW) {
             var next = b.after(b.at);
@@ -152,16 +153,17 @@ class GameView extends Sheet {
         drawMiddle(dc, b, moving);
     }
 
-    // mark: the width of the white ring round it, 5 if it is chosen, 2 if the last seed falls here.
-    private function drawPit(dc as Graphics.Dc, place as Number, n as Number, mark as Number) as Void {
+    // mark: the width of the white ring round it, 5 if it is chosen, 2 if the last seed falls here. The ring is red if that would
+    // catch these seeds.
+    private function drawPit(dc as Graphics.Dc, place as Number, n as Number, mark as Number, prey as Boolean) as Void {
         var side = Board.owner(place);
         var at = _spots[place];
         var r = u(PIT);
-        if (mark > 0) {
-            disc(dc, at[0], at[1], r + pen(mark, 1) - pen(2, 1), look.text);
+        if (mark > 0 || prey) {
+            disc(dc, at[0], at[1], r + pen(prey ? 3 : mark, 1) - pen(2, 1), prey ? look.red : look.text);
         }
         var rim = place == _game.played && _game.mayChoose() && side != (_game.board as Board).turn ? look.sides[side] : look.rims[side];
-        disc(dc, at[0], at[1], r - pen(2, 1), mark > 0 ? 0x000000 : rim);
+        disc(dc, at[0], at[1], r - pen(2, 1), mark > 0 || prey ? 0x000000 : rim);
         disc(dc, at[0], at[1], r - pen(5, 2), look.bowls[side]);
         if (n > 0) {
             drawSeeds(dc, at[0], at[1], n, place);
@@ -275,10 +277,11 @@ class GameView extends Sheet {
             var texts = page == 1 ? [Rez.Strings.ExtraTitle, Rez.Strings.Extra1, Rez.Strings.Extra2, Rez.Strings.Extra3, Rez.Strings.Extra4]
                 : (page == 2 ? [Rez.Strings.CatchTitle, Rez.Strings.Catch1, Rez.Strings.Catch2, Rez.Strings.Catch3, Rez.Strings.Catch4]
                 : [Rez.Strings.EndTitle, Rez.Strings.End1, Rez.Strings.End2, Rez.Strings.End3, Rez.Strings.End4]);
-            line(dc, texts[0], u(92), normal, look.gold);
+            line(dc, texts[0], u(66), normal, look.gold);
             for (var i = 1; i < 5; i++) {
-                line(dc, texts[i], u(116 + 46 * i), small, look.text);
+                line(dc, texts[i], u(76 + 44 * i), small, look.text);
             }
+            drawExample(dc, page);
         }
         if (_game.mode == MODE_HELP) {
             for (var i = 0; i < Game.TIPS; i++) {
@@ -286,6 +289,37 @@ class GameView extends Sheet {
             }
         }
         startHint(dc);
+    }
+
+    // The rule as a small picture under its text.
+    private function drawExample(dc as Graphics.Dc, page as Number) as Void {
+        var y = u(338);
+        if (page == 1) { // one seed each into two pits and into the store
+            drawBowl(dc, u(124), y, 0, 1);
+            drawBowl(dc, u(192), y, 0, 1);
+            drawLittleStore(dc, u(292), y, 0, "+1");
+        } else if (page == 2) { // the last seed and those across go to the store
+            drawBowl(dc, u(150), y - u(29), 1, 3);
+            drawBowl(dc, u(150), y + u(29), 0, 1);
+            dc.setColor(look.text, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[u(224), y], [u(206), y - u(12)], [u(206), y + u(12)]] as Array<Graphics.Point2D>);
+            dc.fillRectangle(u(188), y - u(3), u(20), u(7));
+            drawLittleStore(dc, u(292), y, 0, "+4");
+        } else { // each side has its store
+            drawLittleStore(dc, u(172), y, 1, "+3");
+            drawLittleStore(dc, u(282), y, 0, "+5");
+        }
+    }
+
+    private function drawBowl(dc as Graphics.Dc, x as Number, y as Number, side as Number, n as Number) as Void {
+        disc(dc, x, y, u(28), look.rims[side]);
+        disc(dc, x, y, u(28) - pen(3, 1), look.bowls[side]);
+        drawSeeds(dc, x, y, n, side + 1);
+    }
+
+    private function drawLittleStore(dc as Graphics.Dc, x as Number, y as Number, side as Number, label as String) as Void {
+        slab(dc, x - u(48), y - u(27), u(96), u(54), u(27), look.sides[side]);
+        write(dc, label, x, y, normal, look.on(look.sides[side]));
     }
 
     private function drawOver(dc as Graphics.Dc) as Void {

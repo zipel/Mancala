@@ -33,13 +33,14 @@ module Replay {
                 return false;
             }
             var goal = b.landing(pit);
+            var prey = b.prey(pit);
             side = Board.sow(p, side, pit);
             b.lift(pit);
             while (b.hand > 0) {
                 b.drop();
             }
-            if (b.at != goal) {
-                logger.error(("move " + i + ": fell into " + b.at + ", not " + goal) as String);
+            if (b.at != goal || prey != (b.caught() > 0 ? 12 - b.at : -1)) {
+                logger.error(("move " + i + ": fell into " + b.at + ", not " + goal + ", prey " + prey) as String);
                 return false;
             }
             b.take();

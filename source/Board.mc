@@ -83,6 +83,16 @@ class Board {
         return place;
     }
 
+    // The pit across from where the last seed of this pit falls, if that catches something, or -1.
+    function prey(pit as Number) as Number {
+        var place = landing(pit);
+        if (seeds[pit] > 13 || place % 7 == 6 || owner(place) != turn || (place != pit && seeds[place] > 0)) {
+            return -1;
+        }
+        // Coming round to the own side again, the seeds have left one across.
+        return place <= pit || seeds[12 - place] > 0 ? 12 - place : -1;
+    }
+
     function lift(pit as Number) as Void {
         hand = seeds[pit];
         seeds[pit] = 0;

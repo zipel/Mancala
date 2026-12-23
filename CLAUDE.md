@@ -1,0 +1,29 @@
+# Mancala
+
+Kalah with six pits and four seeds for Garmin watches, against the watch (nine levels) or for two on one watch. Free. Shared rules
+for all apps are in `../CLAUDE.md`.
+
+**This repo is public.** Keep personal details, business plans and notes about other developers out of every file and commit
+message.
+
+## How it plays
+
+- The player is gold: the lower pits from left to right, the store at 3 o'clock. The player always starts; two players take turns
+  to start.
+- The nine opponents look 1 to 5 moves ahead; the lower ones also play anything now and then (`Rival.LEVELS`, the same table as in
+  `tools/rules.c`). Each beats the one below in 60 to 74% of the games. Looking 6 ahead gained nothing.
+- A rule is explained the first time it matters, right after it happened, and in "How to play".
+
+## Code
+
+- `source/Board.mc` has the rules twice: `sow()` plays a whole move for the opponent's search, the other functions play it seed by
+  seed for the screen. The tests compare both with games recorded by `tools/rules.c`. After changing a rule, change all three and
+  record again (first lines of `rules.c`).
+- `Rival.mc`: the search, cut into slices, as the watchdog stops an app that computes for too long. The deepest level looks at up
+  to about 1,500 positions per move.
+- `Game.mc`: flow, buttons, storage (`kept`, `alone`, `two`). A press during a movement only ends the movement. `GameView.mc`:
+  drawing and taps. `Sheet.mc`: what every screen needs; Dial 2048 has the same file. `Look.mc`: three sets of colours. `Demo.mc`:
+  only in `./build.sh demo`.
+- Made by tools, don't edit by hand: `*.jungle` and `resources-icon/` (`tools/make-watch-files.js`), `resources-digits/`
+  (`tools/make-digits.js`), `resources-test/games.json` (`tools/rules.c`).
+- Never change the app id in `manifest.xml`.
