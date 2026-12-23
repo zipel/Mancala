@@ -132,11 +132,11 @@ module Checks {
 
     // Presses anything at random and draws every screen it leads to. No seed may get lost.
     function mash(logger as Logger, seed as Number) as Boolean {
-        Math.srand(seed);
         var dc = screen();
         var game = new Game();
         var view = new GameView(game);
         view.onLayout(dc);
+        Math.srand(seed); // after the game, which seeds it with the time
         var buttons = [:start, :up, :down, :start, :back, :menu] as Array<Symbol>;
         var modes = 0;
         var moves = 0;

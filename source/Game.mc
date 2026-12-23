@@ -154,6 +154,8 @@ class Game {
     function play(b as Board, forTwo as Boolean) as Void {
         keeps = false;
         seen = 15;
+        _games = [null, null] as Array<Board?>;
+        _picks = [2, 9] as Array<Number>;
         two = forTwo;
         board = b;
         played = -1;
