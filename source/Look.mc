@@ -34,7 +34,7 @@ class Look {
         row = pick(0x26304A, 0x555555, 0x0000FF);
         button = pick(0x2C6FC4, 0x0055FF, 0x0000FF);
         sides = [gold, pick(0x4FC3F7, 0x55AAFF, 0x00FFFF)] as Array<Number>;
-        rims = [pick(0x7A6220, 0xAA5500, 0xFFFF00), pick(0x23607F, 0x0055AA, 0x00FFFF)] as Array<Number>;
+        rims = [pick(0x7A6220, 0xAA5500, 0xFFFF00), pick(0x23607F, 0x0055AA, 0x0000FF)] as Array<Number>;
         bowls = [pick(0x2A230F, 0x000000, 0x000000), pick(0x0F2430, 0x000000, 0x000000)] as Array<Number>;
     }
 

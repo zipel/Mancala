@@ -31,6 +31,7 @@ class Game {
 
     static const MENU = [Rez.Strings.Play, Rez.Strings.TwoPlayers, Rez.Strings.HowToPlay] as Array<ResourceId>;
     static const PAUSE = [Rez.Strings.GoOn, Rez.Strings.StartAgain, Rez.Strings.MainMenu, Rez.Strings.Leave] as Array<ResourceId>;
+    static const ASK = [Rez.Strings.GoOn, Rez.Strings.EndThis, Rez.Strings.MainMenu, Rez.Strings.Leave] as Array<ResourceId>;
     static const TIPS = 4; // the pages of rules: the basics, once more, a catch, the end
     private const KEYS = ["alone", "two"] as Array<String>;
 
@@ -39,14 +40,18 @@ class Game {
     var board as Board?;
     var two as Boolean = false; // two players on one watch
     var chosen as Number = 0; // the pit that Start sows
+    var moved as Boolean = false; // the player chose it, not the game
+    var tapped as Boolean = false; // with a tap, so that a second tap sows it
     var played as Number = -1; // the pit that was sown last
     var page as Number = 0; // of the rules
+    var asked as Boolean = false; // "Start again" was pressed once: it ends the game, so it takes a second press
     var keeps as Boolean = true; // the demo and the tests keep nothing
+    var patience as Number = 600; // for so many ms a new page or the end of a game ignores presses that were meant for the board
 
     // Kept between games.
     var level as Number = 0; // 0 to 8
     var row as Number = 0; // wins in a row on the last level
-    var seen as Number = 0; // a bit for each page of rules
+    var seen as Number = 0; // a bit for each page of rules that a press has closed
     private var _starts as Number = 0; // two players take turns to start
     private var _picks as Array<Number> = [2, 9] as Array<Number>; // the pit that each side chose last; 2 and 9 open well
     private var _games as Array<Board?> = [null, null] as Array<Board?>; // the game against the watch and the one for two wait here
@@ -60,24 +65,25 @@ class Game {
     var caught as Number = 0;
     private var _rival as Rival?;
     private var _then as Movement = MOVE_NONE; // what a tip interrupted
+    private var _deaf as Number = 0; // until then a press was meant for what was on the screen before
     private var _started as Number = 0;
     private var _length as Number = 1;
     private var _timer as Timer.Timer = new Timer.Timer();
 
     function initialize() {
         Math.srand(System.getTimer() + Time.now().value());
-        var kept = Application.Storage.getValue("kept") as Array?;
-        if (kept == null) {
+        var kept = Application.Storage.getValue("kept");
+        if (!(kept instanceof Lang.Array) || kept.size() != 5) {
             return;
         }
-        level = kept[0] as Number;
+        level = (kept[0] as Number) % 9;
         row = kept[1] as Number;
         seen = kept[2] as Number;
         _starts = kept[3] as Number;
         for (var i = 0; i < 2; i++) {
-            var game = Application.Storage.getValue(KEYS[i]) as Array?;
-            if (game != null) {
-                _games[i] = Board.unpack(game);
+            var game = Application.Storage.getValue(KEYS[i]);
+            if (Board.isGame(game)) {
+                _games[i] = Board.unpack(game as Array);
             }
         }
         // A game that was left goes on at once.
@@ -129,10 +135,14 @@ class Game {
         board = game;
         played = -1;
         show(MODE_PLAY, 0);
-        turn();
+        resume();
     }
 
     private function begin(forTwo as Boolean) as Void {
+        var old = waiting(forTwo);
+        if (!forTwo && old != null && !old.untouched()) { // given up
+            row = 0;
+        }
         var b = new Board(forTwo ? _starts : 0);
         if (forTwo) {
             _starts = 1 - _starts;
@@ -145,6 +155,11 @@ class Game {
         movement = MOVE_NONE;
         show(MODE_PLAY, 0);
         keepGames();
+        resume();
+    }
+
+    // The next move, after the first page of the rules if that was never read.
+    private function resume() as Void {
         if (!explain(0, MOVE_NONE)) {
             turn();
         }
@@ -154,7 +169,9 @@ class Game {
     function play(b as Board, forTwo as Boolean) as Void {
         keeps = false;
         seen = 15;
+        _deaf = 0;
         _games = [null, null] as Array<Board?>;
+        _games[forTwo ? 1 : 0] = b;
         _picks = [2, 9] as Array<Number>;
         two = forTwo;
         board = b;
@@ -173,17 +190,25 @@ class Game {
             return;
         }
         movement = MOVE_NONE;
+        ready();
+        WatchUi.requestUpdate();
+    }
+
+    // A player is on: the pit from last time is chosen, or the next one with seeds.
+    private function ready() as Void {
+        var b = board as Board;
         chosen = _picks[b.turn];
         if (!b.canSow(chosen)) {
             step(1);
         }
-        WatchUi.requestUpdate();
+        moved = false;
+        tapped = false;
     }
 
     // Back on the screen after a message or another app: keepGames ended the movement.
     function wake() as Void {
         if (mode == MODE_PLAY && movement == MOVE_NONE) {
-            turn();
+            resume();
         }
     }
 
@@ -201,20 +226,23 @@ class Game {
     }
 
     private function choosePit(pit as Number) as Void {
+        moved = true;
+        tapped = false;
         chosen = pit;
         _picks[Board.owner(pit)] = pit;
         WatchUi.requestUpdate();
     }
 
-    // A tap on a pit chooses it, a second one sows it.
+    // A tap on a pit chooses it, a second one sows it. That also goes for the pit that is chosen from the start.
     function touch(pit as Number) as Void {
         if (skip() || !(board as Board).canSow(pit)) {
             return;
         }
-        if (pit == chosen) {
+        if (tapped && pit == chosen) {
             sow(pit);
         } else {
             choosePit(pit);
+            tapped = true;
         }
     }
 
@@ -246,15 +274,20 @@ class Game {
             } else if (lead > 0) {
                 level++;
                 climbed = true;
-            } else if (lead < 0) {
+            } else {
                 row = 0;
             }
         }
         _games[two ? 1 : 0] = null;
         movement = MOVE_NONE;
         _timer.stop();
+        _deaf = System.getTimer() + patience;
         show(MODE_OVER, 0);
         keepGames();
+    }
+
+    private function early() as Boolean {
+        return System.getTimer() < _deaf;
     }
 
     // ---- buttons and taps -------------------------------------------------------------------------------------------
@@ -279,6 +312,9 @@ class Game {
                 }
                 break;
             case MODE_OVER:
+                if (early()) {
+                    break;
+                }
                 if (button == :start) {
                     begin(two);
                 } else if (button == :back || button == :menu) {
@@ -293,12 +329,16 @@ class Game {
 
     private function pressInGame(button as Symbol) as Void {
         if (movement == MOVE_TIP) {
-            settle();
+            if (!early()) {
+                settle();
+            }
         } else if (button == :back || button == :menu) {
             pause();
         } else if (!skip()) {
             if (button == :start) {
-                sow(chosen);
+                if (!early()) {
+                    sow(chosen);
+                }
             } else {
                 step(button == :up ? -1 : 1);
             }
@@ -358,6 +398,7 @@ class Game {
     private function show(next as Mode, item as Number) as Void {
         mode = next;
         selected = item;
+        asked = false;
         WatchUi.requestUpdate();
     }
 
@@ -370,6 +411,7 @@ class Game {
             choose(selected);
             return;
         }
+        asked = false;
         WatchUi.requestUpdate();
     }
 
@@ -384,7 +426,12 @@ class Game {
                 open(item == 1);
             }
         } else if (item == 1) {
-            begin(two);
+            if (asked || (board as Board).untouched()) {
+                begin(two);
+            } else {
+                asked = true;
+                WatchUi.requestUpdate();
+            }
         } else if (item == 2) {
             show(MODE_MENU, two ? 1 : 0);
         } else if (item == 3) {
@@ -417,7 +464,11 @@ class Game {
         } else if (progress() < 1.0) {
             WatchUi.requestUpdate();
         } else {
+            var was = movement;
             settle();
+            if (movement == MOVE_NONE && was != MOVE_AGAIN && mode == MODE_PLAY) { // a press to hurry the last move may come too late
+                _deaf = System.getTimer() + patience / 2;
+            }
         }
     }
 
@@ -470,6 +521,7 @@ class Game {
                 finish();
                 break;
             case MOVE_TIP:
+                seen |= 1 << page;
                 if (_then == MOVE_TAKE) {
                     land();
                 } else if (_then == MOVE_SWEEP) {
@@ -491,18 +543,21 @@ class Game {
         } else if (!b.pass()) {
             turn();
         } else if (!explain(1, MOVE_AGAIN)) {
+            if (two || b.turn == 0) {
+                ready(); // a press already counts, so the rings show for which pit
+            }
             move(MOVE_AGAIN, 700);
         }
     }
 
-    // Shows a rule the first time it matters. False if it was shown before.
+    // Shows a rule the first time it matters. False if it was read before.
     private function explain(tip as Number, then as Movement) as Boolean {
         if ((seen & (1 << tip)) != 0) {
             return false;
         }
-        seen |= 1 << tip;
         page = tip;
         _then = then;
+        _deaf = System.getTimer() + patience;
         movement = MOVE_TIP;
         _timer.stop();
         WatchUi.requestUpdate();

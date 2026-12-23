@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
@@ -118,6 +119,7 @@ module Checks {
     // For two players, so that nothing thinks in between.
     function started(seeds as Array<Number>, turn as Number) as Game {
         var game = new Game();
+        game.patience = 0;
         game.play(board(seeds, turn), true);
         return game;
     }
@@ -136,6 +138,7 @@ module Checks {
         var game = new Game();
         var view = new GameView(game);
         view.onLayout(dc);
+        game.patience = 0;
         Math.srand(seed); // after the game, which seeds it with the time
         var buttons = [:start, :up, :down, :start, :back, :menu] as Array<Symbol>;
         var modes = 0;
@@ -186,9 +189,10 @@ function firstMove(logger as Logger) as Boolean {
     Test.assertEqual(game.movement, MOVE_AGAIN);
     Test.assertEqual(b.seeds[6], 1);
     Test.assertEqual(b.turn, 0);
+    Test.assertEqual(game.chosen, 3); // 2 is empty, and the rings show the next one already
     game.press(:down); // counts: the turn is on
     Test.assertEqual(game.movement, MOVE_NONE);
-    Test.assertEqual(game.chosen, 4); // 2 is empty, 3 came first
+    Test.assertEqual(game.chosen, 4);
     game.stopTimer();
     return true;
 }
@@ -213,6 +217,38 @@ function catchesAcross(logger as Logger) as Boolean {
     Test.assertEqual(game.mode, MODE_OVER);
     game.stopTimer();
     return true;
+}
+
+// What the rings and the middle say about a pit is what happens.
+(:test)
+function foretellsCatches(logger as Logger) as Boolean {
+    Math.srand(5);
+    var catches = 0;
+    for (var i = 0; i < 24; i++) {
+        var seeds = [] as Array<Number>;
+        for (var k = 0; k < Board.PLACES; k++) {
+            seeds.add(Math.rand() % 3 == 0 ? 0 : Math.rand() % (i < 12 ? 5 : 15));
+        }
+        var b = Checks.board(seeds, i % 2);
+        for (var k = 0; k < 6; k++) {
+            var pit = b.turn * 7 + k;
+            var after = Board.unpack(b.pack());
+            var place = b.landing(pit);
+            if (seeds[pit] > 0) {
+                after.lift(pit);
+                while (after.hand > 0) {
+                    after.drop();
+                }
+                Test.assertEqual(after.at, place);
+                Test.assertEqual(b.bounty(pit), after.caught());
+                catches += after.caught() > 0 ? 1 : 0;
+            } else {
+                Test.assertEqual(b.prey(pit), -1);
+            }
+        }
+    }
+    logger.debug("catches: " + catches);
+    return catches > 9;
 }
 
 (:test)
@@ -276,6 +312,94 @@ function tapTwiceToSow(logger as Logger) as Boolean {
     game.touch(4);
     Test.assertEqual(game.movement, MOVE_SOW);
     game.stopTimer();
+    // Also the pit that is chosen from the start. Up and Down take the first tap back.
+    game = Checks.started(new Board(0).seeds, 0);
+    game.touch(2);
+    Test.assertEqual(game.movement, MOVE_NONE);
+    game.press(:down);
+    game.press(:up);
+    game.touch(2);
+    Test.assertEqual(game.movement, MOVE_NONE);
+    game.touch(2);
+    Test.assertEqual(game.movement, MOVE_SOW);
+    game.stopTimer();
+    return true;
+}
+
+(:test)
+function startAgainAsks(logger as Logger) as Boolean {
+    var game = new Game();
+    game.patience = 0;
+    game.level = 8;
+    game.row = 3;
+    game.play(new Board(0), false);
+    game.press(:back);
+    game.choose(1); // nothing played yet: no question
+    Test.assertEqual(game.mode, MODE_PLAY);
+    Test.assertEqual(game.row, 3);
+    game.sow(0);
+    game.press(:back);
+    game.press(:down);
+    game.press(:start);
+    Test.assert(game.asked && game.mode == MODE_PAUSE);
+    game.press(:down); // no
+    Test.assert(!game.asked);
+    game.choose(1);
+    game.choose(1); // yes
+    Test.assertEqual(game.mode, MODE_PLAY);
+    Test.assert((game.board as Board).untouched());
+    Test.assertEqual(game.row, 0); // giving up isn't winning
+    game.stopTimer();
+    return true;
+}
+
+(:test)
+function rulesWaitForAReader(logger as Logger) as Boolean {
+    var game = new Game();
+    game.play(new Board(0), true);
+    game.seen = 1;
+    game.sow(2);
+    game.press(:start); // to the last seed: an extra turn, for the first time
+    Test.assertEqual(game.movement, MOVE_TIP);
+    Test.assertEqual(game.page, 1);
+    game.press(:start); // meant for the seeds
+    Test.assertEqual(game.movement, MOVE_TIP);
+    Test.assertEqual(game.seen, 1);
+    game.stopTimer();
+    game = Checks.started(new Board(0).seeds, 0);
+    game.seen = 1;
+    game.sow(2);
+    game.press(:start);
+    game.press(:start);
+    Test.assert(game.movement != MOVE_TIP);
+    Test.assertEqual(game.seen, 3);
+    game.stopTimer();
+    return true;
+}
+
+(:test)
+function brokenStorageIsLeftAside(logger as Logger) as Boolean {
+    var keys = ["kept", "alone", "two"] as Array<String>;
+    var was = [] as Array;
+    for (var i = 0; i < 3; i++) {
+        was.add(Application.Storage.getValue(keys[i]));
+    }
+    var bad = [5, "x", [1, 2], [4, 0, 15, 0, 0]] as Array<Application.Storage.ValueType>;
+    for (var i = 0; i < bad.size(); i++) {
+        for (var k = 0; k < 3; k++) {
+            Application.Storage.setValue(keys[k], k == 0 ? bad[i] : bad[i % 3]);
+        }
+        var game = new Game();
+        Test.assertEqual(game.mode, MODE_MENU);
+        Test.assertEqual(game.level, i == 3 ? 4 : 0);
+    }
+    for (var i = 0; i < 3; i++) {
+        if (was[i] == null) {
+            Application.Storage.deleteValue(keys[i]);
+        } else {
+            Application.Storage.setValue(keys[i], was[i] as Application.Storage.ValueType);
+        }
+    }
     return true;
 }
 
@@ -318,6 +442,7 @@ function watchThinksAndPlays(logger as Logger) as Boolean {
 (:test)
 function winningClimbs(logger as Logger) as Boolean {
     var game = new Game();
+    game.patience = 0;
     game.level = 2;
     var end = [0, 0, 0, 0, 0, 1, 25, 0, 0, 0, 0, 2, 0, 20] as Array<Number>;
     game.play(Checks.board(end, 0), false);
@@ -337,6 +462,14 @@ function winningClimbs(logger as Logger) as Boolean {
     Test.assert(game.champion && !game.climbed);
     Test.assertEqual(game.row, 2);
     Test.assertEqual(game.level, 8);
+    // A draw ends the row, too.
+    game.play(Checks.board([0, 0, 0, 0, 0, 1, 23, 0, 0, 0, 0, 2, 0, 22] as Array<Number>, 0), false);
+    for (var i = 0; i < 9 && game.mode == MODE_PLAY; i++) {
+        game.press(:start);
+    }
+    Test.assertEqual((game.board as Board).lead(), 0);
+    Test.assertEqual(game.row, 0);
+    game.row = 4;
     // A loss changes nothing but the count.
     game.play(Checks.board([0, 0, 0, 0, 0, 1, 10, 0, 0, 0, 0, 2, 0, 35] as Array<Number>, 0), false);
     for (var i = 0; i < 9 && game.mode == MODE_PLAY; i++) {

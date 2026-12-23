@@ -86,11 +86,17 @@ class Board {
     // The pit across from where the last seed of this pit falls, if that catches something, or -1.
     function prey(pit as Number) as Number {
         var place = landing(pit);
-        if (seeds[pit] > 13 || place % 7 == 6 || owner(place) != turn || (place != pit && seeds[place] > 0)) {
+        if (seeds[pit] == 0 || seeds[pit] > 13 || place % 7 == 6 || owner(place) != turn || (place != pit && seeds[place] > 0)) {
             return -1;
         }
         // Coming round to the own side again, the seeds have left one across.
         return place <= pit || seeds[12 - place] > 0 ? 12 - place : -1;
+    }
+
+    // How many seeds this pit would catch, its last one included.
+    function bounty(pit as Number) as Number {
+        var across = prey(pit);
+        return across < 0 ? 0 : 1 + seeds[across] + (landing(pit) <= pit ? 1 : 0); // on the way round it drops one there
     }
 
     function lift(pit as Number) as Void {
@@ -120,6 +126,16 @@ class Board {
             seeds[12 - at] = 0;
             seeds[at] = 0;
         }
+    }
+
+    // Is this a new game?
+    function untouched() as Boolean {
+        for (var i = 0; i < PLACES; i++) {
+            if (seeds[i] != (i % 7 == 6 ? 0 : 4)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // The seeds left on one side.
@@ -164,6 +180,18 @@ class Board {
 
     function pack() as Array {
         return [seeds.slice(0, null), turn] as Array;
+    }
+
+    // Can this be unpacked?
+    static function isGame(kept as Object?) as Boolean {
+        if (!(kept instanceof Lang.Array) || kept.size() != 2) {
+            return false;
+        }
+        var places = kept[0] as Object?;
+        if (places instanceof Lang.Array) {
+            return places.size() == PLACES;
+        }
+        return false;
     }
 
     static function unpack(kept as Array) as Board {

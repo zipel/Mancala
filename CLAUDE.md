@@ -12,7 +12,11 @@ message.
   to start.
 - The nine opponents look 1 to 5 moves ahead; the lower ones also play anything now and then (`Rival.LEVELS`, the same table as in
   `tools/rules.c`). Each beats the one below in 60 to 74% of the games. Looking 6 ahead gained nothing.
-- A rule is explained the first time it matters, right after it happened, and in "How to play".
+- A rule is explained the first time it matters, right after it happened, and in "How to play". It counts as read once a press has
+  closed it.
+- While choosing, the rings and the middle say what the pit would bring ("Extra turn", "Catches 5"). A tap only chooses, also the pit
+  that is chosen from the start; a second tap sows.
+- "Start again" asks first. Giving up ends the wins in a row on level 9, as a loss or a draw does.
 
 ## Code
 
@@ -21,7 +25,8 @@ message.
   record again (first lines of `rules.c`).
 - `Rival.mc`: the search, cut into slices, as the watchdog stops an app that computes for too long. The deepest level looks at up
   to about 1,500 positions per move.
-- `Game.mc`: flow, buttons, storage (`kept`, `alone`, `two`). A press during a movement only ends the movement. `GameView.mc`:
+- `Game.mc`: flow, buttons, storage (`kept`, `alone`, `two`). A press during a movement only ends the movement,
+  and one that comes just too late for it is ignored (`patience`). `GameView.mc`:
   drawing and taps. `Sheet.mc`: what every screen needs; Dial 2048 has the same file. `Look.mc`: three sets of colours. `Demo.mc`:
   only in `./build.sh demo`.
 - Made by tools, don't edit by hand: `*.jungle` and `resources-icon/` (`tools/make-watch-files.js`), `resources-digits/`

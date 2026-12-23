@@ -5,10 +5,12 @@
     <string id="HowToPlay">How to play</string>
     <string id="GoOn">Go on</string>
     <string id="StartAgain">Start again</string>
+    <string id="EndThis">End this game?</string>
     <string id="MainMenu">Main menu</string>
     <string id="Leave">Leave, keep game</string>
     <string id="Level">Level $1$ of 9</string>
-    <string id="Waiting">Goes on at $1$ : $2$</string>
+    <string id="Waiting">You $1$, watch $2$</string>
+    <string id="WaitingTwo">Gold $1$, blue $2$</string>
     <string id="OneWatch">On one watch</string>
     <!-- In the middle of the board. | starts a new line. -->
     <string id="YourTurn">Your|turn</string>
@@ -16,6 +18,9 @@
     <string id="GoldTurn">Gold|plays</string>
     <string id="BlueTurn">Blue|plays</string>
     <string id="ExtraTurn">Extra|turn!</string>
+    <string id="Extra">Extra|turn</string>
+    <string id="Catches">Catches|$1$</string>
+    <string id="TapAgain">Tap again</string>
     <string id="TheEnd">The|end</string>
     <!-- After a game -->
     <string id="YouWin">You win!</string>

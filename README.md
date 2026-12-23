@@ -8,7 +8,7 @@ time you win, or against a friend on the same watch. Free, no account, no intern
 
 - **Buttons:** Up and Down choose a pit, Start sows it, Back opens the pause list.
 - **Touch:** tap a pit to choose it, tap it again to sow it.
-- **White ring:** where your last seed will fall. **Red ring:** seeds it will catch.
+- **Thick white ring:** the pit you chose. **Thin white ring:** where its last seed will fall. **Red ring:** seeds it will catch.
 - **Nine levels:** a win takes you one up, a loss keeps you where you are.
 - Leave at any time: the game goes on where you left it.
 

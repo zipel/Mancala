@@ -162,9 +162,9 @@ class GameView extends Sheet {
         if (mark > 0 || prey) {
             disc(dc, at[0], at[1], r + pen(prey ? 3 : mark, 1) - pen(2, 1), prey ? look.red : look.text);
         }
-        var rim = place == _game.played && _game.mayChoose() && side != (_game.board as Board).turn ? look.sides[side] : look.rims[side];
-        disc(dc, at[0], at[1], r - pen(2, 1), mark > 0 || prey ? 0x000000 : rim);
-        disc(dc, at[0], at[1], r - pen(5, 2), look.bowls[side]);
+        var last = place == _game.played && _game.mayChoose() && side != (_game.board as Board).turn; // the other side's last move
+        disc(dc, at[0], at[1], r - pen(2, 1), mark > 0 || prey ? 0x000000 : (last ? look.sides[side] : look.rims[side]));
+        disc(dc, at[0], at[1], r - (last && !prey ? pen(7, 4) : pen(5, 2)), look.bowls[side]);
         if (n > 0) {
             drawSeeds(dc, at[0], at[1], n, place);
             var by = _counts[place];
@@ -197,16 +197,33 @@ class GameView extends Sheet {
             block(dc, Rez.Strings.TheEnd, look.text);
         } else if (moving == MOVE_AGAIN) {
             block(dc, Rez.Strings.ExtraTurn, color);
-        } else if (_game.two) {
-            block(dc, b.turn == 0 ? Rez.Strings.GoldTurn : Rez.Strings.BlueTurn, color);
         } else {
-            block(dc, b.turn == 0 ? Rez.Strings.YourTurn : Rez.Strings.WatchTurn, color);
+            block(dc, outlook(b, moving), color);
+            if (_game.tapped) {
+                write(dc, Rez.Strings.TapAgain, middle, middle + u(66), small, look.text);
+            }
         }
     }
 
+    // What the pit that the player just chose would bring, if that is more than usual, or whose turn it is.
+    private function outlook(b as Board, moving as Movement) as String or ResourceId {
+        if (_game.moved && moving == MOVE_NONE) {
+            var n = b.bounty(_game.chosen);
+            if (n > 0) {
+                return fill(Rez.Strings.Catches, [n]);
+            } else if (b.landing(_game.chosen) == b.store()) {
+                return Rez.Strings.Extra;
+            }
+        }
+        if (_game.two) {
+            return b.turn == 0 ? Rez.Strings.GoldTurn : Rez.Strings.BlueTurn;
+        }
+        return b.turn == 0 ? Rez.Strings.YourTurn : Rez.Strings.WatchTurn;
+    }
+
     // Two short lines in the middle, split at |.
-    private function block(dc as Graphics.Dc, id as ResourceId, color as Number) as Void {
-        var s = words(id);
+    private function block(dc as Graphics.Dc, what as String or ResourceId, color as Number) as Void {
+        var s = words(what);
         var cut = s.find("|") as Number;
         var half = dc.getFontHeight(normal) * 9 / 20;
         write(dc, s.substring(0, cut) as String, middle, middle - half, normal, color);
@@ -216,7 +233,8 @@ class GameView extends Sheet {
     // For Tests: the width that the widest text in the middle has, and the room for it between the stores.
     (:debug)
     function middleRoom(dc as Graphics.Dc) as Array<Number> {
-        var all = [Rez.Strings.YourTurn, Rez.Strings.WatchTurn, Rez.Strings.GoldTurn, Rez.Strings.BlueTurn, Rez.Strings.ExtraTurn, Rez.Strings.TheEnd] as Array<ResourceId>;
+        var all = [Rez.Strings.YourTurn, Rez.Strings.WatchTurn, Rez.Strings.GoldTurn, Rez.Strings.BlueTurn, Rez.Strings.ExtraTurn, Rez.Strings.TheEnd,
+            Rez.Strings.Catches] as Array<ResourceId>;
         var most = 0;
         for (var i = 0; i < all.size(); i++) {
             var s = words(all[i]);
@@ -243,8 +261,8 @@ class GameView extends Sheet {
         var note = null as String?;
         if (_game.selected < 2) {
             var game = _game.waiting(_game.selected == 1);
-            if (game != null) {
-                note = fill(Rez.Strings.Waiting, [game.seeds[6], game.seeds[13]]);
+            if (game != null && !game.untouched()) {
+                note = fill(_game.selected == 1 ? Rez.Strings.WaitingTwo : Rez.Strings.Waiting, [game.seeds[6], game.seeds[13]]);
             } else {
                 note = _game.selected == 1 ? words(Rez.Strings.OneWatch) : levelName();
             }
@@ -260,7 +278,7 @@ class GameView extends Sheet {
 
     private function drawPause(dc as Graphics.Dc) as Void {
         line(dc, _game.two ? words(Rez.Strings.TwoPlayers) : levelName(), u(90), normal, look.gold);
-        rows(dc, Game.PAUSE, _game.selected, u(160));
+        rows(dc, _game.asked ? Game.ASK : Game.PAUSE, _game.selected, u(160));
     }
 
     // One page of the rules, and which one it is.
@@ -303,16 +321,18 @@ class GameView extends Sheet {
         return [Rez.Strings.EndTitle, Rez.Strings.End1, Rez.Strings.End2, Rez.Strings.End3, Rez.Strings.End4] as Array<ResourceId>;
     }
 
-    // The rule as a small picture under its text.
+    // The rule as a small picture under its text, with the rings that show it on the board.
     private function drawExample(dc as Graphics.Dc, page as Number) as Void {
         var y = u(338);
         if (page == 1) { // one seed each into two pits and into the store
-            drawBowl(dc, u(124), y - u(20), 0, 1);
-            drawBowl(dc, u(192), y - u(20), 0, 1);
+            drawBowl(dc, u(124), y - u(20), 0, 1, -1);
+            drawBowl(dc, u(192), y - u(20), 0, 1, -1);
+            slab(dc, u(292 - 54), y - u(20 + 33), u(108), u(66), u(33), look.text);
+            slab(dc, u(292 - 51), y - u(20 + 30), u(102), u(60), u(30), 0x000000);
             drawLittleStore(dc, u(292), y - u(20), 0, "+1");
         } else if (page == 2) { // the last seed and those across go to the store
-            drawBowl(dc, u(150), y - u(29), 1, 3);
-            drawBowl(dc, u(150), y + u(29), 0, 1);
+            drawBowl(dc, u(150), y - u(33), 1, 3, look.red);
+            drawBowl(dc, u(150), y + u(33), 0, 1, look.text);
             dc.setColor(look.text, Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[u(224), y], [u(206), y - u(12)], [u(206), y + u(12)]] as Array<Graphics.Point2D>);
             dc.fillRectangle(u(188), y - u(3), u(20), u(7));
@@ -323,8 +343,11 @@ class GameView extends Sheet {
         }
     }
 
-    private function drawBowl(dc as Graphics.Dc, x as Number, y as Number, side as Number, n as Number) as Void {
-        disc(dc, x, y, u(28), look.rims[side]);
+    private function drawBowl(dc as Graphics.Dc, x as Number, y as Number, side as Number, n as Number, ring as Number) as Void {
+        if (ring >= 0) {
+            disc(dc, x, y, u(28) + pen(4, 2), ring);
+        }
+        disc(dc, x, y, u(28), ring >= 0 ? 0x000000 : look.rims[side]);
         disc(dc, x, y, u(28) - pen(3, 1), look.bowls[side]);
         drawSeeds(dc, x, y, n, side + 1);
     }
